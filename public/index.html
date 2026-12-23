@@ -5,219 +5,586 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffe3ed">
+<meta name="description" content="GUMI STORE - preloved pieces, ready for a new home.">
 <title>GUMI STORE</title>
+
 <style>
-:root{--pink:#f7a9c4;--deep:#b84e78;--pale:#fff3f7;--ink:#553744}
+:root{
+  --pink:#f7a9c4;
+  --deep:#b84e78;
+  --pale:#fff3f7;
+  --ink:#553744;
+}
 *{box-sizing:border-box}
-body{margin:0;background:#fff9fb;color:var(--ink);font:15px system-ui,-apple-system,sans-serif}
-header{background:linear-gradient(135deg,#ffe1ec,#fff5f8);padding:32px 18px;text-align:center;border-bottom:1px solid #f8d6e2}
-h1{margin:0;color:var(--deep);letter-spacing:3px;font-size:29px}
+body{
+  margin:0;
+  background:#fff9fb;
+  color:var(--ink);
+  font:15px system-ui,-apple-system,sans-serif;
+}
+header{
+  background:linear-gradient(135deg,#ffe1ec,#fff5f8);
+  padding:32px 18px;
+  text-align:center;
+  border-bottom:1px solid #f8d6e2;
+}
+h1{
+  margin:0;
+  color:var(--deep);
+  letter-spacing:3px;
+  font-size:29px;
+}
 header p{margin:8px 0 0;color:#906777}
 .wrap{max-width:1000px;margin:auto;padding:18px}
-.notice{background:var(--pale);border:1px solid #f6d3df;border-radius:14px;padding:13px;margin:12px 0}
-.cats{display:flex;gap:8px;overflow-x:auto;padding:10px 0 16px}
-.cats button,.btn{border:0;border-radius:999px;padding:11px 16px;background:#f8d4e1;color:#713d52;font-weight:700;white-space:nowrap;cursor:pointer}
+.notice{
+  background:var(--pale);
+  border:1px solid #f6d3df;
+  border-radius:14px;
+  padding:13px;
+  margin:12px 0;
+}
+.cats{
+  display:flex;
+  gap:8px;
+  overflow-x:auto;
+  padding:10px 0 16px;
+}
+.cats button,.btn{
+  border:0;
+  border-radius:999px;
+  padding:11px 16px;
+  background:#f8d4e1;
+  color:#713d52;
+  font-weight:700;
+  white-space:nowrap;
+  cursor:pointer;
+}
 .cats button.active,.btn{background:var(--deep);color:white}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.card{border:1px solid #f2dce4;border-radius:16px;overflow:hidden;background:white;min-width:0}
-.photo{width:100%;aspect-ratio:4/5;object-fit:cover;background:#faeaf0;display:block}
+button:disabled{opacity:.55;cursor:not-allowed}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.card{
+  border:1px solid #f2dce4;
+  border-radius:16px;
+  overflow:hidden;
+  background:white;
+  min-width:0;
+}
+.photo{
+  width:100%;
+  aspect-ratio:4/5;
+  object-fit:cover;
+  background:#faeaf0;
+  display:block;
+}
 .info{padding:12px}
 .name{font-weight:750;overflow-wrap:anywhere}
 .price{color:var(--deep);font-weight:850;margin:5px 0}
-.description{font-size:13px;color:#806b75;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0}
+.description{
+  font-size:13px;
+  color:#806b75;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin:7px 0;
+}
 .muted{color:#987f89;font-size:12px}
-.sold{display:inline-block;background:#555;color:white;padding:6px 10px;border-radius:7px;font-size:11px;font-weight:800}
+.sold{
+  display:inline-block;
+  background:#555;
+  color:white;
+  padding:6px 10px;
+  border-radius:7px;
+  font-size:11px;
+  font-weight:800;
+}
 .reserved{background:#c58b37}
 .card .btn{width:100%;margin-top:10px}
-.card .btn:disabled{background:#bbb;cursor:not-allowed}
-.empty{text-align:center;padding:35px;color:#987f89;grid-column:1/-1}
-footer{text-align:center;padding:30px;color:#a38a95;font-size:12px}
-dialog{border:0;border-radius:20px;max-width:440px;width:calc(100% - 28px);padding:22px;box-shadow:0 15px 50px #6b304333;color:var(--ink)}
+.empty{
+  text-align:center;
+  padding:35px;
+  color:#987f89;
+  grid-column:1/-1;
+}
+footer{
+  text-align:center;
+  padding:30px;
+  color:#a38a95;
+  font-size:12px;
+}
+dialog{
+  border:0;
+  border-radius:20px;
+  max-width:440px;
+  width:calc(100% - 28px);
+  padding:22px;
+  box-shadow:0 15px 50px #6b304333;
+  color:var(--ink);
+  max-height:90vh;
+  overflow:auto;
+}
 dialog::backdrop{background:#351b2b88}
-input,textarea{width:100%;padding:13px;border:1px solid #e8cbd6;border-radius:10px;margin:6px 0 13px;font:inherit}
+input,textarea{
+  width:100%;
+  padding:13px;
+  border:1px solid #e8cbd6;
+  border-radius:10px;
+  margin:6px 0 13px;
+  font:inherit;
+}
+textarea{resize:vertical}
 label{font-size:13px;font-weight:700}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--deep);outline-offset:3px}
-#close{border:0;background:#f8eaf0;padding:11px 16px;border-radius:999px;color:var(--ink);font-weight:700;margin-left:5px}
-@media(min-width:650px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}
-@media(min-width:900px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+button:focus-visible,input:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--deep);
+  outline-offset:3px;
+}
+#close{
+  border:0;
+  background:#f8eaf0;
+  padding:11px 16px;
+  border-radius:999px;
+  color:var(--ink);
+  font-weight:700;
+  margin-left:5px;
+  cursor:pointer;
+}
+.summary{
+  background:var(--pale);
+  border:1px solid #f6d3df;
+  border-radius:12px;
+  padding:13px;
+  margin:12px 0;
+}
+.summary-line{
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  margin:5px 0;
+}
+.summary-total{
+  border-top:1px solid #edcbd8;
+  padding-top:10px;
+  margin-top:10px;
+  font-weight:850;
+  color:var(--deep);
+}
+.error{color:#b32648}
+@media(min-width:650px){
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+}
+@media(min-width:900px){
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 </style>
 </head>
+
 <body>
 <header>
-<h1>GUMI STORE</h1>
-<p>preloved pieces, ready for a new home ♡</p>
+  <h1>GUMI STORE</h1>
+  <p>preloved pieces, ready for a new home ♡</p>
 </header>
 
 <main class="wrap">
-<div class="notice">💕 Selamat datang di GUMI STORE! Pilih item favoritmu sebelum kehabisan.</div>
-<nav class="cats" id="cats" aria-label="Kategori produk"></nav>
-<section class="grid" id="products">
-<p class="empty">Memuat produk...</p>
-</section>
+  <div class="notice">
+    💕 Selamat datang di GUMI STORE! Pilih item favoritmu sebelum kehabisan.
+  </div>
+
+  <nav class="cats" id="cats" aria-label="Kategori produk"></nav>
+
+  <section class="grid" id="products" aria-live="polite">
+    <p class="empty">Memuat produk...</p>
+  </section>
 </main>
 
 <footer>GUMI STORE · preloved with love ♡</footer>
 
 <dialog id="checkout">
 <form id="orderForm">
-<h2>Checkout ♡</h2>
-<p id="chosen"></p>
+  <h2>Checkout ♡</h2>
+  <p id="chosen"></p>
 
-<label>Nama penerima</label>
-<input name="buyer_name" maxlength="100" autocomplete="name" required>
+  <div class="summary">
+    <div class="summary-line">
+      <span>Harga produk</span>
+      <b id="summaryPrice">-</b>
+    </div>
+    <div class="summary-line">
+      <span>Ongkir</span>
+      <span>Dihitung terpisah</span>
+    </div>
+    <div class="summary-line summary-total">
+      <span>Total sementara</span>
+      <b id="summaryTotal">-</b>
+    </div>
+  </div>
 
-<label>Nomor WhatsApp</label>
-<input name="phone" type="tel" maxlength="25" autocomplete="tel" required>
+  <label for="buyerName">Nama penerima</label>
+  <input
+    id="buyerName"
+    name="buyer_name"
+    maxlength="100"
+    autocomplete="name"
+    required
+  >
 
-<label>Alamat lengkap</label>
-<textarea name="address" rows="3" maxlength="1000" autocomplete="street-address" required></textarea>
+  <label for="buyerPhone">Nomor WhatsApp</label>
+  <input
+    id="buyerPhone"
+    name="phone"
+    type="tel"
+    maxlength="25"
+    autocomplete="tel"
+    placeholder="Contoh: 081234567890"
+    required
+  >
 
-<p class="muted">Stok ditahan maksimal 15 menit setelah pesanan dibuat. Ongkir belum termasuk.</p>
-<button class="btn" type="submit">Lanjut bayar</button>
-<button type="button" id="close">Batal</button>
-<p id="msg" class="muted" aria-live="polite"></p>
+  <label for="buyerAddress">Alamat lengkap</label>
+  <textarea
+    id="buyerAddress"
+    name="address"
+    rows="3"
+    maxlength="1000"
+    autocomplete="street-address"
+    placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kota..."
+    required
+  ></textarea>
+
+  <p class="muted">
+    Stok ditahan maksimal 15 menit setelah pesanan dibuat.
+    Ongkir belum termasuk harga produk.
+  </p>
+
+  <button class="btn" id="submitOrder" type="submit">
+    Lanjut bayar ♡
+  </button>
+  <button type="button" id="close">Batal</button>
+
+  <p id="msg" class="muted" role="status" aria-live="polite"></p>
 </form>
 </dialog>
 
 <script>
+"use strict";
+
 let data={categories:[],products:[]};
 let cat="all";
 let chosen=null;
 let submitting=false;
+let loading=false;
+let loadAgain=false;
+
+const $=selector=>document.querySelector(selector);
 
 const rupiah=n=>new Intl.NumberFormat("id-ID",{
-  style:"currency",currency:"IDR",maximumFractionDigits:0
+  style:"currency",
+  currency:"IDR",
+  maximumFractionDigits:0
 }).format(Number(n)||0);
 
 function esc(s){
   return String(s??"").replace(/[&<>"']/g,c=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
   }[c]));
 }
 
-async function load(){
+const placeholderImage=
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='500'%3E%3Crect width='100%25' height='100%25' fill='%23faeaf0'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' fill='%23b84e78' font-size='24'%3EGUMI STORE%3C/text%3E%3C/svg%3E";
+
+function safeImage(value){
+  if(!value)return placeholderImage;
+
   try{
-    const r=await fetch("/api/store",{cache:"no-store"});
-    if(!r.ok)throw Error("Gagal memuat toko.");
-    const result=await r.json();
-    if(!Array.isArray(result.products)||!Array.isArray(result.categories))
-      throw Error("Data toko belum tersedia.");
+    const url=new URL(value,location.origin);
+
+    if(!["http:","https:"].includes(url.protocol))return placeholderImage;
+    if(url.username||url.password)return placeholderImage;
+
+    return url.href;
+  }catch{
+    return placeholderImage;
+  }
+}
+
+function setMessage(message,isError=false){
+  const msg=$("#msg");
+  msg.textContent=message;
+  msg.classList.toggle("error",isError);
+}
+
+async function load(){
+  if(loading){
+    loadAgain=true;
+    return;
+  }
+
+  loading=true;
+
+  try{
+    const response=await fetch("/api/store",{
+      cache:"no-store",
+      headers:{"Accept":"application/json"}
+    });
+
+    if(!response.ok)throw Error("Gagal memuat katalog.");
+
+    const result=await response.json();
+
+    if(!Array.isArray(result.products)||!Array.isArray(result.categories)){
+      throw Error("Format data toko tidak sesuai.");
+    }
 
     data=result;
+
+    if(cat!=="all"&&!data.categories.some(c=>String(c.id)===String(cat))){
+      cat="all";
+    }
+
     render();
-  }catch(e){
-    document.querySelector("#products").innerHTML=
-      '<p class="empty">Toko sedang disiapkan. Silakan coba lagi nanti ♡</p>';
+
+  }catch(error){
+    $("#products").innerHTML=`
+      <div class="empty">
+        <p>Toko sedang mengalami kendala.</p>
+        <p class="muted">${esc(error.message)}</p>
+        <button class="btn" type="button" id="retryLoad">Coba lagi</button>
+      </div>
+    `;
+
+    $("#retryLoad").onclick=load;
+
+  }finally{
+    loading=false;
+
+    if(loadAgain){
+      loadAgain=false;
+      load();
+    }
   }
 }
 
 function render(){
   const cats=[{id:"all",name:"Semua"},...data.categories];
 
-  document.querySelector("#cats").innerHTML=cats.map(c=>
-    `<button type="button" class="${String(cat)===String(c.id)?"active":""}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`
-  ).join("");
+  $("#cats").innerHTML=cats.map(c=>`
+    <button
+      type="button"
+      class="${String(cat)===String(c.id)?"active":""}"
+      data-cat="${esc(c.id)}"
+      aria-pressed="${String(cat)===String(c.id)}"
+    >${esc(c.name)}</button>
+  `).join("");
 
-  document.querySelectorAll("[data-cat]").forEach(b=>{
-    b.onclick=()=>{
-      cat=b.dataset.cat;
+  document.querySelectorAll("[data-cat]").forEach(button=>{
+    button.onclick=()=>{
+      cat=button.dataset.cat;
       render();
     };
   });
 
   const items=data.products.filter(p=>
-    p.status!=="hidden"&&(cat==="all"||String(p.category_id)===String(cat))
+    p.status!=="hidden"&&
+    (cat==="all"||String(p.category_id)===String(cat))
   );
 
-  document.querySelector("#products").innerHTML=items.length
+  $("#products").innerHTML=items.length
     ?items.map(p=>{
       const stock=Number(p.stock)||0;
       const unavailable=["sold","sold_out"].includes(p.status)||stock<1;
       const reserved=p.status==="reserved";
       const available=!unavailable&&!reserved&&p.status==="available";
 
+      const image=safeImage(p.image||p.image_url);
+
       return `
       <article class="card">
-        <img class="photo"
-          src="${esc(p.image||"")}"
-          onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22500%22%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22%23faeaf0%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 fill=%22%23b84e78%22 font-size=%2224%22%3EGUMI STORE%3C/text%3E%3C/svg%3E'"
-          alt="${esc(p.name)}">
+        <img
+          class="photo"
+          src="${esc(image)}"
+          onerror="this.onerror=null;this.src='${placeholderImage}'"
+          alt="${esc(p.name)}"
+          loading="lazy"
+        >
+
         <div class="info">
           <div class="name">${esc(p.name)}</div>
           <div class="price">${rupiah(p.price)}</div>
           <div class="muted">${esc(p.category||"")}</div>
-          ${p.description?`<div class="description">${esc(p.description)}</div>`:""}
+
+          ${p.description
+            ?`<div class="description">${esc(p.description)}</div>`
+            :""
+          }
+
           ${
             unavailable
-            ?'<span class="sold">SOLD OUT</span>'
-            :reserved
-            ?'<span class="sold reserved">DIPESAN</span>'
-            :available
-            ?`<button type="button" class="btn" data-buy="${esc(p.id)}">Beli sekarang ♡</button>`
-            :''
+              ?'<span class="sold">SOLD OUT</span>'
+              :reserved
+                ?'<span class="sold reserved">DIPESAN</span>'
+                :available
+                  ?`<button type="button" class="btn" data-buy="${esc(p.id)}">Beli sekarang ♡</button>`
+                  :''
           }
         </div>
       </article>`;
     }).join("")
     :'<p class="empty">Belum ada produk di kategori ini ♡</p>';
 
-  document.querySelectorAll("[data-buy]").forEach(b=>{
-    b.onclick=()=>{
-      const product=data.products.find(p=>String(p.id)===String(b.dataset.buy));
-      if(!product||product.status!=="available"||Number(product.stock)<1)return;
+  document.querySelectorAll("[data-buy]").forEach(button=>{
+    button.onclick=()=>{
+      const product=data.products.find(
+        p=>String(p.id)===String(button.dataset.buy)
+      );
+
+      if(
+        !product||
+        product.status!=="available"||
+        Number(product.stock)<1
+      ){
+        alert("Maaf, produk ini sudah tidak tersedia.");
+        load();
+        return;
+      }
 
       chosen=product;
-      document.querySelector("#chosen").textContent=
+
+      $("#chosen").textContent=
         product.name+" · "+rupiah(product.price);
-      document.querySelector("#msg").textContent="";
-      document.querySelector("#checkout").showModal();
+
+      $("#summaryPrice").textContent=rupiah(product.price);
+      $("#summaryTotal").textContent=rupiah(product.price);
+
+      $("#orderForm").reset();
+      setMessage("");
+
+      $("#submitOrder").disabled=false;
+      $("#submitOrder").textContent="Lanjut bayar ♡";
+
+      $("#checkout").showModal();
     };
   });
 }
 
-document.querySelector("#close").onclick=()=>{
-  if(!submitting)document.querySelector("#checkout").close();
+function validPhone(phone){
+  const digits=String(phone).replace(/\D/g,"");
+  return digits.length>=8&&digits.length<=15;
+}
+
+function validateCheckout(body){
+  if(!body.buyer_name||body.buyer_name.trim().length<2){
+    return "Nama penerima minimal 2 karakter.";
+  }
+
+  if(!validPhone(body.phone)){
+    return "Nomor WhatsApp tidak valid. Periksa kembali nomornya ya.";
+  }
+
+  if(!body.address||body.address.trim().length<10){
+    return "Alamat lengkap minimal 10 karakter.";
+  }
+
+  return null;
+}
+
+$("#close").onclick=()=>{
+  if(!submitting){
+    $("#checkout").close();
+    chosen=null;
+  }
 };
 
-document.querySelector("#orderForm").onsubmit=async e=>{
-  e.preventDefault();
+$("#checkout").addEventListener("cancel",event=>{
+  if(submitting)event.preventDefault();
+});
+
+$("#orderForm").onsubmit=async event=>{
+  event.preventDefault();
+
   if(!chosen||submitting)return;
 
-  const f=new FormData(e.target);
-  const body=Object.fromEntries(f.entries());
-  body.product_id=chosen.id;
+  const form=new FormData(event.target);
 
-  const msg=document.querySelector("#msg");
-  const button=e.target.querySelector('button[type="submit"]');
+  // Pertahankan nama field sesuai kontrak checkout yang sudah digunakan.
+  const body={
+    buyer_name:String(form.get("buyer_name")||"").trim(),
+    phone:String(form.get("phone")||"").trim(),
+    address:String(form.get("address")||"").trim(),
+    product_id:chosen.id
+  };
+
+  const validationError=validateCheckout(body);
+
+  if(validationError){
+    setMessage(validationError,true);
+    return;
+  }
+
+  const button=$("#submitOrder");
 
   submitting=true;
   button.disabled=true;
-  msg.textContent="Membuat pesanan...";
+  button.textContent="Memproses pesanan...";
+
+  setMessage("Sedang membuat pesanan dan menyiapkan pembayaran...");
 
   try{
-    const r=await fetch("/api/orders",{
+    const response=await fetch("/api/orders",{
       method:"POST",
-      headers:{"Content-Type":"application/json"},
+      headers:{
+        "Content-Type":"application/json",
+        "Accept":"application/json"
+      },
       body:JSON.stringify(body)
     });
 
-    const j=await r.json();
-    if(!r.ok)throw Error(j.error||"Pesanan gagal dibuat.");
-    if(!j.redirect_url)throw Error("Link pembayaran belum tersedia.");
+    let result;
 
-    location.href=j.redirect_url;
-  }catch(err){
-    msg.textContent=err.message||"Terjadi kesalahan. Silakan coba lagi.";
+    try{
+      result=await response.json();
+    }catch{
+      throw Error("Server tidak memberikan respons yang bisa dibaca. Silakan periksa status pesanan sebelum mencoba lagi.");
+    }
+
+    if(!response.ok){
+      throw Error(result.error||"Pesanan gagal dibuat.");
+    }
+
+    if(!result.redirect_url){
+      throw Error("Link pembayaran belum tersedia. Jangan mengirim pesanan berulang kali sebelum memeriksa statusnya.");
+    }
+
+    setMessage("Pesanan berhasil dibuat. Mengalihkan ke pembayaran...");
+
+    location.assign(result.redirect_url);
+
+  }catch(error){
+    setMessage(
+      error.message||"Terjadi kesalahan. Silakan coba lagi.",
+      true
+    );
+
     submitting=false;
     button.disabled=false;
+    button.textContent="Coba lagi";
+
     load();
   }
 };
 
 load();
+
+// Perbarui katalog secara berkala agar status stok tetap aktual.
 setInterval(()=>{
-  if(!document.querySelector("#checkout").open)load();
+  if(!$("#checkout").open){
+    load();
+  }
 },10000);
+
 </script>
 </body>
 </html>
