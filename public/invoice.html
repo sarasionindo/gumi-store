@@ -1,0 +1,103 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffe3ed">
+<title>Invoice - GUMI STORE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff7fa;color:#553744;font:15px system-ui,sans-serif;padding:20px}
+main{max-width:500px;margin:30px auto;background:white;border:1px solid #f2dce4;border-radius:18px;padding:22px;box-shadow:0 8px 30px #6b304311}
+h1{color:#b84e78;text-align:center;letter-spacing:2px}
+h2{font-size:18px}
+.line{display:flex;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid #f4e5eb}
+.label{color:#987f89}
+.total{font-size:19px;font-weight:800;color:#b84e78}
+.status{padding:10px;border-radius:10px;background:#fff0f5;text-align:center;font-weight:700;margin:16px 0}
+small{color:#987f89}
+button{border:0;border-radius:20px;background:#b84e78;color:white;padding:12px 18px;font-weight:700;width:100%;margin-top:15px}
+</style>
+</head>
+<body>
+<main>
+<h1>GUMI STORE</h1>
+<p style="text-align:center">Thank you for shopping with us ♡</p>
+
+<div id="content">Memuat invoice...</div>
+</main>
+
+<script>
+const rupiah=n=>new Intl.NumberFormat("id-ID",{
+  style:"currency",currency:"IDR",maximumFractionDigits:0
+}).format(n);
+
+function esc(s){
+  return String(s||"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+async function loadInvoice(){
+  const params=new URLSearchParams(location.search);
+  const id=params.get("order");
+  const content=document.querySelector("#content");
+
+  if(!id){
+    content.textContent="Nomor pesanan tidak ditemukan.";
+    return;
+  }
+
+  try{
+    const response=await fetch("/api/orders/"+encodeURIComponent(id));
+    const order=await response.json();
+
+    if(!response.ok)throw Error(order.error||"Invoice tidak ditemukan.");
+
+    const statuses={
+      pending:"MENUNGGU PEMBAYARAN",
+      paid:"PEMBAYARAN BERHASIL",
+      expired:"PESANAN KEDALUWARSA",
+      cancelled:"PESANAN DIBATALKAN",
+      failed:"PEMBAYARAN GAGAL"
+    };
+
+    content.innerHTML=`
+      <div class="status">${statuses[order.payment_status]||esc(order.payment_status)}</div>
+      <div class="line"><span class="label">Invoice</span><b>${esc(order.invoice_number)}</b></div>
+      <div class="line"><span class="label">Nama penerima</span><b>${esc(order.customer_name)}</b></div>
+      <div class="line"><span class="label">Nomor WhatsApp</span><b>${esc(order.customer_phone)}</b></div>
+      <div class="line"><span class="label">Alamat</span><b>${esc(order.shipping_address)}</b></div>
+      <div class="line"><span class="label">Total</span><span class="total">${rupiah(order.total_amount)}</span></div>
+      <p id="timer" class="label"></p>
+      <small>Simpan nomor invoice ini untuk pengecekan pesanan.</small>
+      <button onclick="location.reload()">Perbarui status pembayaran</button>
+    `;
+
+    if(order.payment_status==="pending"&&order.expires_at){
+      const deadline=new Date(order.expires_at).getTime();
+      function tick(){
+        const remaining=deadline-Date.now();
+        const timer=document.querySelector("#timer");
+        if(!timer)return;
+        if(remaining<=0){
+          timer.textContent="Waktu pembayaran telah berakhir. Perbarui status.";
+          return;
+        }
+        const minutes=Math.floor(remaining/60000);
+        const seconds=Math.floor((remaining%60000)/1000);
+        timer.textContent=`Selesaikan pembayaran dalam ${minutes}:${String(seconds).padStart(2,"0")}`;
+        setTimeout(tick,1000);
+      }
+      tick();
+    }
+  }catch(e){
+    content.textContent=e.message;
+  }
+}
+
+loadInvoice();
+</script>
+</body>
+</html>
