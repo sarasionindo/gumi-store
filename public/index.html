@@ -6,141 +6,312 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffe3ed">
 <title>GUMI STORE</title>
+
 <style>
-:root{--pink:#f7a9c4;--deep:#b84e78;--pale:#fff3f7;--ink:#553744}
+:root{
+  --pink:#f7a9c4;
+  --deep:#b84e78;
+  --pale:#fff3f7;
+  --ink:#553744;
+}
+
 *{box-sizing:border-box}
-body{margin:0;background:#fff9fb;color:var(--ink);font:15px system-ui,-apple-system,sans-serif}
-header{background:linear-gradient(135deg,#ffe1ec,#fff5f8);padding:28px 18px;text-align:center;border-bottom:1px solid #f8d6e2}
-h1{margin:0;color:var(--deep);letter-spacing:3px;font-size:28px}
-header p{margin:7px 0 0;color:#906777}
-.wrap{max-width:960px;margin:auto;padding:18px}
-.notice{background:var(--pale);border:1px solid #f6d3df;border-radius:14px;padding:12px;margin:12px 0}
-.cats{display:flex;gap:8px;overflow:auto;padding:8px 0}
-.cats button,.btn{border:0;border-radius:999px;padding:10px 15px;background:#f8d4e1;color:#713d52;font-weight:650}
-.cats button.active,.btn{background:var(--deep);color:white}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}
-.card{border:1px solid #f2dce4;border-radius:16px;overflow:hidden;background:white}
-.photo{width:100%;aspect-ratio:4/5;object-fit:cover;background:#faeaf0}
+
+body{
+  margin:0;
+  background:#fff9fb;
+  color:var(--ink);
+  font:15px system-ui,-apple-system,sans-serif;
+}
+
+header{
+  background:linear-gradient(135deg,#ffe1ec,#fff5f8);
+  padding:28px 18px;
+  text-align:center;
+  border-bottom:1px solid #f8d6e2;
+}
+
+h1{
+  margin:0;
+  color:var(--deep);
+  letter-spacing:3px;
+  font-size:28px;
+}
+
+header p{
+  margin:7px 0 0;
+  color:#906777;
+}
+
+.wrap{
+  max-width:960px;
+  margin:auto;
+  padding:18px;
+}
+
+.notice{
+  background:var(--pale);
+  border:1px solid #f6d3df;
+  border-radius:14px;
+  padding:12px;
+  margin:12px 0;
+}
+
+.cats{
+  display:flex;
+  gap:8px;
+  overflow:auto;
+  padding:8px 0 14px;
+}
+
+.cats button,.btn{
+  border:0;
+  border-radius:999px;
+  padding:10px 15px;
+  background:#f8d4e1;
+  color:#713d52;
+  font-weight:650;
+  cursor:pointer;
+  white-space:nowrap;
+}
+
+.cats button.active,.btn{
+  background:var(--deep);
+  color:white;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(155px,1fr));
+  gap:14px;
+}
+
+.card{
+  border:1px solid #f2dce4;
+  border-radius:16px;
+  overflow:hidden;
+  background:white;
+}
+
+.photo{
+  width:100%;
+  aspect-ratio:4/5;
+  object-fit:cover;
+  background:#faeaf0;
+  display:block;
+}
+
+.no-photo{
+  width:100%;
+  aspect-ratio:4/5;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#faeaf0;
+  color:#b98b9d;
+  font-size:13px;
+}
+
 .info{padding:11px}
+
 .name{font-weight:700}
-.price{color:var(--deep);font-weight:800;margin:5px 0}
-.muted{color:#987f89;font-size:12px}
-.sold{display:inline-block;background:#555;color:white;padding:5px 9px;border-radius:7px;font-size:11px;font-weight:800}
-.card .btn{width:100%;margin-top:9px}
-.card .btn:disabled{background:#bbb}
-.empty{text-align:center;padding:35px;color:#987f89}
-footer{text-align:center;padding:30px;color:#a38a95;font-size:12px}
-dialog{border:0;border-radius:18px;max-width:440px;width:calc(100% - 28px);padding:20px;box-shadow:0 15px 50px #6b304333}
-dialog::backdrop{background:#351b2b88}
-input,textarea,select{width:100%;padding:12px;border:1px solid #e8cbd6;border-radius:10px;margin:5px 0 12px;font:inherit}
-label{font-size:13px;font-weight:650}
-a{color:var(--deep)}
+
+.price{
+  color:var(--deep);
+  font-weight:800;
+  margin:5px 0;
+}
+
+.description{
+  font-size:12px;
+  color:#987f89;
+  margin:6px 0;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+}
+
+.muted{
+  color:#987f89;
+  font-size:12px;
+}
+
+.sold{
+  display:inline-block;
+  background:#555;
+  color:white;
+  padding:5px 9px;
+  border-radius:7px;
+  font-size:11px;
+  font-weight:800;
+}
+
+.reserved{
+  background:#c58b37;
+}
+
+.card .btn{
+  width:100%;
+  margin-top:9px;
+}
+
+.card .btn:disabled{
+  background:#bbb;
+  cursor:not-allowed;
+}
+
+.empty{
+  text-align:center;
+  padding:35px;
+  color:#987f89;
+  grid-column:1/-1;
+}
+
+footer{
+  text-align:center;
+  padding:30px;
+  color:#a38a95;
+  font-size:12px;
+}
+
+dialog{
+  border:0;
+  border-radius:18px;
+  max-width:440px;
+  width:calc(100% - 28px);
+  padding:20px;
+  box-shadow:0 15px 50px #6b304333;
+}
+
+dialog::backdrop{
+  background:#351b2b88;
+}
+
+input,textarea{
+  width:100%;
+  padding:12px;
+  border:1px solid #e8cbd6;
+  border-radius:10px;
+  margin:5px 0 12px;
+  font:inherit;
+}
+
+label{
+  font-size:13px;
+  font-weight:650;
+}
+
+button:disabled{
+  opacity:.65;
+  cursor:not-allowed;
+}
+
+@media(max-width:400px){
+  .grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+  }
+  .wrap{padding:12px}
+}
 </style>
 </head>
+
 <body>
+
 <header>
-<h1>GUMI STORE</h1>
-<p>preloved pieces, ready for a new home ♡</p>
+  <h1>GUMI STORE</h1>
+  <p>preloved pieces, ready for a new home ♡</p>
 </header>
 
 <main class="wrap">
-<div class="notice">💕 Selamat datang di GUMI STORE! Pilih item favoritmu sebelum kehabisan.</div>
-<nav class="cats" id="cats"></nav>
-<section class="grid" id="products"></section>
+
+  <div class="notice">
+    💕 Selamat datang di GUMI STORE!
+    Pilih item favoritmu sebelum kehabisan.
+  </div>
+
+  <nav class="cats" id="cats"></nav>
+
+  <section class="grid" id="products">
+    <p class="empty">Memuat produk...</p>
+  </section>
+
 </main>
 
-<footer>GUMI STORE · preloved with love</footer>
+<footer>
+  GUMI STORE · preloved with love
+</footer>
 
 <dialog id="checkout">
-<form id="orderForm">
-<h2>Checkout ♡</h2>
-<p id="chosen"></p>
-<label>Nama penerima</label>
-<input name="buyer_name" required>
-<label>Nomor WhatsApp</label>
-<input name="phone" type="tel" required>
-<label>Alamat lengkap</label>
-<textarea name="address" rows="3" required></textarea>
-<p class="muted">Stok ditahan maksimal 15 menit setelah pesanan dibuat. Ongkir belum termasuk.</p>
-<button class="btn" type="submit">Lanjut bayar</button>
-<button type="button" id="close">Batal</button>
-<p id="msg" class="muted"></p>
-</form>
+
+  <form id="orderForm">
+
+    <h2>Checkout ♡</h2>
+
+    <p id="chosen"></p>
+
+    <label>Nama penerima</label>
+    <input
+      name="buyer_name"
+      maxlength="100"
+      required
+      autocomplete="name"
+    >
+
+    <label>Nomor WhatsApp</label>
+    <input
+      name="phone"
+      type="tel"
+      maxlength="25"
+      required
+      autocomplete="tel"
+    >
+
+    <label>Alamat lengkap</label>
+    <textarea
+      name="address"
+      rows="3"
+      maxlength="1000"
+      required
+      autocomplete="street-address"
+    ></textarea>
+
+    <p class="muted">
+      Stok ditahan maksimal 15 menit setelah pesanan dibuat.
+      Ongkir belum termasuk.
+    </p>
+
+    <button class="btn" type="submit">
+      Lanjut bayar
+    </button>
+
+    <button type="button" id="close">
+      Batal
+    </button>
+
+    <p id="msg" class="muted" role="status"></p>
+
+  </form>
 </dialog>
 
 <script>
-let data={categories:[],products:[]},cat="all",chosen=null;
+let data = {
+  categories:[],
+  products:[]
+};
 
-const rupiah=n=>new Intl.NumberFormat("id-ID",{
-  style:"currency",
-  currency:"IDR",
-  maximumFractionDigits:0
-}).format(n);
+let cat = "all";
+let chosen = null;
+let loading = false;
 
-async function load(){
-  try{
-    let r=await fetch("/api/store");
-    data=await r.json();
-    render();
-  }catch(e){
-    document.querySelector("#products").innerHTML=
-      '<p class="empty">Toko sedang disiapkan. Silakan cek kembali nanti.</p>';
-  }
-}
+const rupiah = n =>
+  new Intl.NumberFormat("id-ID",{
+    style:"currency",
+    currency:"IDR",
+    maximumFractionDigits:0
+  }).format(n);
 
-function render(){
-  let cats=[{id:"all",name:"Semua"},...data.categories];
-
-  document.querySelector("#cats").innerHTML=cats.map(c=>
-    `<button class="${String(cat)===String(c.id)?"active":""}" data-cat="${esc(c.id)}">${esc(c.name)}</button>`
-  ).join("");
-
-  document.querySelectorAll("[data-cat]").forEach(b=>
-    b.onclick=()=>{
-      cat=b.dataset.cat;
-      render();
-    }
-  );
-
-  let items=data.products.filter(p=>
-    cat==="all"||String(p.category_id)===String(cat)
-  );
-
-  document.querySelector("#products").innerHTML=items.length
-    ?items.map(p=>`
-      <article class="card">
-        <img class="photo" src="${esc(p.image||"")}" onerror="this.style.visibility='hidden'" alt="">
-        <div class="info">
-          <div class="name">${esc(p.name)}</div>
-          <div class="price">${rupiah(p.price)}</div>
-          <div class="muted">${esc(p.category||"")}</div>
-          ${
-            ["sold","sold_out"].includes(p.status)
-            ?'<span class="sold">SOLD OUT</span>'
-            :p.status==="reserved"
-            ?'<span class="sold" style="background:#c58b37">DIPESAN</span>'
-            :p.status==="hidden"
-            ?''
-            :`<button class="btn" data-buy="${esc(p.id)}">Beli sekarang</button>`
-          }
-        </div>
-      </article>
-    `).join("")
-    :'<p class="empty">Belum ada produk di kategori ini.</p>';
-
-  document.querySelectorAll("[data-buy]").forEach(b=>
-    b.onclick=()=>{
-      chosen=data.products.find(p=>p.id==b.dataset.buy);
-      if(!chosen)return;
-      document.querySelector("#chosen").textContent=
-        chosen.name+" · "+rupiah(chosen.price);
-      document.querySelector("#checkout").showModal();
-    }
-  );
-}
-
-function esc(s){
-  return String(s||"").replace(/[&<>"']/g,c=>({
+function esc(value){
+  return String(value ?? "").replace(/[&<>"']/g,c=>({
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
@@ -149,43 +320,294 @@ function esc(s){
   }[c]));
 }
 
-document.querySelector("#close").onclick=()=>
-  document.querySelector("#checkout").close();
+function safeImage(url){
+  try{
+    const parsed = new URL(url);
+    return ["https:","http:"].includes(parsed.protocol)
+      ? parsed.href
+      : "";
+  }catch{
+    return "";
+  }
+}
 
-document.querySelector("#orderForm").onsubmit=async e=>{
-  e.preventDefault();
+// ==========================
+// LOAD PRODUK
+// ==========================
 
-  if(!chosen)return;
-
-  let f=new FormData(e.target);
-  let body=Object.fromEntries(f.entries());
-  body.product_id=chosen.id;
-
-  let msg=document.querySelector("#msg");
-  let button=e.target.querySelector('button[type="submit"]');
-
-  msg.textContent="Membuat pesanan...";
-  button.disabled=true;
+async function load(){
 
   try{
-    let r=await fetch("/api/orders",{
+
+    const response = await fetch("/api/store");
+
+    if(!response.ok){
+      throw Error("Gagal mengambil data toko.");
+    }
+
+    const result = await response.json();
+
+    data = {
+      categories:result.categories || [],
+      products:result.products || []
+    };
+
+    render();
+
+  }catch(error){
+
+    document.querySelector("#products").innerHTML =
+      '<p class="empty">Toko sedang disiapkan. Silakan cek kembali nanti.</p>';
+
+  }
+}
+
+// ==========================
+// TAMPILKAN PRODUK
+// ==========================
+
+function render(){
+
+  const cats = [
+    {id:"all",name:"Semua"},
+    ...data.categories
+  ];
+
+  document.querySelector("#cats").innerHTML =
+    cats.map(c=>`
+      <button
+        class="${String(cat)===String(c.id)?"active":""}"
+        data-cat="${esc(c.id)}"
+      >
+        ${esc(c.name)}
+      </button>
+    `).join("");
+
+  document.querySelectorAll("[data-cat]").forEach(button=>{
+
+    button.onclick = ()=>{
+      cat = button.dataset.cat;
+      render();
+    };
+
+  });
+
+  const items = data.products.filter(p=>
+    cat === "all" ||
+    String(p.category_id) === String(cat)
+  );
+
+  document.querySelector("#products").innerHTML =
+    items.length
+    ? items.map(p=>{
+
+      const sold =
+        ["sold","sold_out"].includes(p.status) ||
+        Number(p.stock) < 1;
+
+      const reserved = p.status === "reserved";
+
+      const image = safeImage(p.image_url || p.image || "");
+
+      let statusHTML = "";
+
+      if(sold){
+        statusHTML = '<span class="sold">SOLD OUT</span>';
+      }else if(reserved){
+        statusHTML = '<span class="sold reserved">DIPESAN</span>';
+      }else if(p.status === "available"){
+        statusHTML = `
+          <button class="btn" data-buy="${esc(p.id)}">
+            Beli sekarang
+          </button>
+        `;
+      }
+
+      return `
+        <article class="card">
+
+          ${
+            image
+            ? `
+              <img
+                class="photo"
+                src="${esc(image)}"
+                alt="${esc(p.name)}"
+                loading="lazy"
+                onerror="this.outerHTML='<div class=no-photo>Foto tidak tersedia ♡</div>'"
+              >
+            `
+            : `
+              <div class="no-photo">
+                Foto tidak tersedia ♡
+              </div>
+            `
+          }
+
+          <div class="info">
+
+            <div class="name">
+              ${esc(p.name)}
+            </div>
+
+            <div class="price">
+              ${rupiah(p.price)}
+            </div>
+
+            <div class="muted">
+              ${esc(p.category || "")}
+            </div>
+
+            ${
+              p.description
+              ? `<div class="description">${esc(p.description)}</div>`
+              : ""
+            }
+
+            ${statusHTML}
+
+          </div>
+        </article>
+      `;
+
+    }).join("")
+    : '<p class="empty">Belum ada produk di kategori ini.</p>';
+
+  document.querySelectorAll("[data-buy]").forEach(button=>{
+
+    button.onclick = ()=>{
+
+      const product = data.products.find(
+        p => String(p.id) === button.dataset.buy
+      );
+
+      if(!product) return;
+
+      if(
+        product.status !== "available" ||
+        Number(product.stock) < 1
+      ){
+        alert("Maaf, produk sudah tidak tersedia.");
+        load();
+        return;
+      }
+
+      chosen = product;
+
+      document.querySelector("#chosen").textContent =
+        product.name + " · " + rupiah(product.price);
+
+      document.querySelector("#msg").textContent = "";
+
+      document.querySelector("#checkout").showModal();
+
+    };
+
+  });
+
+}
+
+// ==========================
+// TUTUP CHECKOUT
+// ==========================
+
+document.querySelector("#close").onclick = ()=>{
+
+  if(loading) return;
+
+  document.querySelector("#checkout").close();
+
+};
+
+// ==========================
+// PROSES CHECKOUT
+// ==========================
+
+document.querySelector("#orderForm").onsubmit = async e=>{
+
+  e.preventDefault();
+
+  if(!chosen || loading) return;
+
+  const form = e.target;
+  const formData = new FormData(form);
+
+  const body = Object.fromEntries(formData.entries());
+
+  body.product_id = chosen.id;
+
+  const msg = document.querySelector("#msg");
+  const button = form.querySelector('button[type="submit"]');
+  const closeButton = document.querySelector("#close");
+
+  loading = true;
+
+  button.disabled = true;
+  closeButton.disabled = true;
+
+  button.textContent = "Memproses...";
+
+  msg.textContent = "Sedang membuat pesanan, tunggu sebentar ya ♡";
+
+  try{
+
+    const response = await fetch("/api/orders",{
       method:"POST",
-      headers:{"Content-Type":"application/json"},
+      headers:{
+        "Content-Type":"application/json"
+      },
       body:JSON.stringify(body)
     });
 
-    let j=await r.json();
-    if(!r.ok)throw Error(j.error||"Pesanan gagal dibuat.");
+    const result = await response.json();
 
-    location.href=j.redirect_url;
-  }catch(err){
-    msg.textContent=err.message;
-    button.disabled=false;
+    if(!response.ok){
+      throw Error(result.error || "Pesanan gagal dibuat.");
+    }
+
+    if(!result.redirect_url){
+      throw Error("Link pembayaran tidak tersedia.");
+    }
+
+    const paymentURL = new URL(result.redirect_url);
+
+    if(paymentURL.protocol !== "https:"){
+      throw Error("Link pembayaran tidak aman.");
+    }
+
+    // Arahkan pembeli ke halaman pembayaran Midtrans
+    window.location.assign(paymentURL.href);
+
+  }catch(error){
+
+    msg.textContent = error.message;
+
+    loading = false;
+
+    button.disabled = false;
+    closeButton.disabled = false;
+
+    button.textContent = "Lanjut bayar";
+
+    await load();
+
   }
+
 };
 
+// ==========================
+// REFRESH OTOMATIS
+// ==========================
+
 load();
-setInterval(load,10000);
+
+setInterval(()=>{
+  if(!document.querySelector("#checkout").open){
+    load();
+  }
+},10000);
+
 </script>
+
 </body>
 </html>
