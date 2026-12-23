@@ -3,7 +3,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffe3ed">
 <title>Invoice - GUMI STORE</title>
 
@@ -12,392 +12,495 @@
 
 body{
   margin:0;
+  padding:20px;
   background:#fff7fa;
   color:#553744;
   font:15px system-ui,sans-serif;
-  padding:20px;
 }
 
 main{
-  max-width:500px;
-  margin:30px auto;
-  background:white;
-  border:1px solid #f2dce4;
-  border-radius:18px;
-  padding:22px;
-  box-shadow:0 8px 30px #6b304311;
+  max-width:650px;
+  margin:20px auto;
 }
 
-h1{
-  color:#b84e78;
+.card{
+  background:white;
+  border:1px solid #f5dce6;
+  border-radius:20px;
+  padding:22px;
+  margin-bottom:16px;
+  box-shadow:0 5px 20px #e9cbd633;
+}
+
+.logo{
   text-align:center;
+  color:#d65b8a;
+  font-size:25px;
+  font-weight:900;
   letter-spacing:2px;
 }
 
-h2{font-size:18px}
-
 .subtitle{
   text-align:center;
-  color:#987f89;
+  color:#a17c8b;
+  margin-top:3px;
+  font-size:13px;
 }
 
-.line{
-  display:flex;
-  justify-content:space-between;
-  gap:15px;
-  padding:12px 0;
-  border-bottom:1px solid #f4e5eb;
-}
-
-.line b{
-  text-align:right;
-  overflow-wrap:anywhere;
-}
-
-.label{color:#987f89}
-
-.total{
-  font-size:19px;
-  font-weight:800;
-  color:#b84e78;
+h2{
+  font-size:17px;
+  margin:0 0 15px;
 }
 
 .status{
-  padding:12px;
-  border-radius:10px;
-  background:#fff0f5;
-  color:#a5446d;
   text-align:center;
-  font-weight:800;
-  margin:16px 0;
+  padding:17px;
+  border-radius:15px;
+  background:#fff0f5;
+  margin-top:20px;
 }
 
-.status.paid{
-  background:#e5f7eb;
-  color:#267344;
+.status strong{
+  display:block;
+  font-size:18px;
+  margin-bottom:5px;
 }
 
-.status.expired,.status.failed,.status.cancelled{
-  background:#f1eeee;
-  color:#666;
+.status small{
+  color:#8d6879;
 }
+
+.status.paid{background:#eaf8ef;color:#287b49}
+.status.expired{background:#f1eeee;color:#777}
+.status.cancelled,.status.failed{background:#fff0ee;color:#bd5146}
 
 .timer{
   text-align:center;
-  color:#b84e78;
-  font-weight:700;
-  margin:18px 0;
+  margin-top:15px;
+  padding:14px;
+  background:#fff8e9;
+  border-radius:12px;
+  color:#9b6b28;
 }
 
-small{
-  color:#987f89;
-  line-height:1.6;
+.timer strong{
+  display:block;
+  font-size:23px;
+  margin-top:4px;
+}
+
+.info-row{
+  display:flex;
+  justify-content:space-between;
+  gap:15px;
+  padding:9px 0;
+  border-bottom:1px dashed #f1dce5;
+}
+
+.info-row:last-child{border:0}
+
+.info-row span:first-child{color:#987b88}
+.info-row span:last-child{
+  text-align:right;
+  overflow-wrap:anywhere;
+  font-weight:600;
+}
+
+.product{
+  padding:13px 0;
+  border-bottom:1px solid #f5e5ec;
+}
+
+.product:last-child{border:0}
+
+.product-name{
+  font-weight:700;
+  margin-bottom:7px;
+}
+
+.product-detail{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  color:#987b88;
+  font-size:13px;
+}
+
+.total{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  padding-top:16px;
+  margin-top:8px;
+  border-top:2px dashed #efccdc;
+  font-weight:800;
+  font-size:17px;
+}
+
+.total strong{color:#d65b8a}
+
+button,.back{
+  width:100%;
+  display:block;
+  border:0;
+  border-radius:12px;
+  padding:14px;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer;
+  text-align:center;
+  text-decoration:none;
 }
 
 button{
-  border:0;
-  border-radius:20px;
-  background:#b84e78;
+  background:#d95e91;
   color:white;
-  padding:12px 18px;
-  font-weight:700;
-  width:100%;
-  margin-top:12px;
-  cursor:pointer;
+  margin-bottom:10px;
 }
 
-button.secondary{
-  background:#f5d7e2;
-  color:#713d52;
+.back{
+  background:#fff0f5;
+  color:#bd5580;
 }
 
-#message{
+button:disabled{
+  opacity:.6;
+  cursor:wait;
+}
+
+.note{
   text-align:center;
-  color:#987f89;
+  color:#a17c8b;
   font-size:12px;
-  margin-top:12px;
+  line-height:1.6;
+  margin-top:18px;
 }
 
+.error{
+  text-align:center;
+  padding:30px 10px;
+  color:#b64e69;
+}
+
+.hidden{display:none}
+
+@media(max-width:480px){
+  body{padding:12px}
+  main{margin:8px auto}
+  .card{padding:18px}
+}
 </style>
 </head>
 
 <body>
-
 <main>
 
-<h1>GUMI STORE</h1>
+<div class="card">
+  <div class="logo">GUMI STORE</div>
+  <div class="subtitle">Your little preloved happiness ♡</div>
 
-<p class="subtitle">
-Thank you for shopping with us ♡
-</p>
+  <div id="statusBox" class="status">
+    <strong>Memuat invoice...</strong>
+    <small>Mohon tunggu sebentar.</small>
+  </div>
 
-<div id="content">
-<p class="subtitle">Memuat invoice...</p>
+  <div id="timerBox" class="timer hidden">
+    Selesaikan pembayaran sebelum
+    <strong id="countdown">15:00</strong>
+  </div>
 </div>
+
+<div class="card">
+  <h2>♡ Detail Invoice</h2>
+
+  <div class="info-row">
+    <span>Nomor invoice</span>
+    <span id="invoiceNumber">-</span>
+  </div>
+
+  <div class="info-row">
+    <span>Status pembayaran</span>
+    <span id="paymentStatus">-</span>
+  </div>
+
+  <div class="info-row">
+    <span>Status pesanan</span>
+    <span id="orderStatus">-</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>♡ Rincian Belanja</h2>
+
+  <div id="items">
+    Memuat produk...
+  </div>
+
+  <div class="total">
+    <span>Total pembayaran</span>
+    <strong id="totalAmount">Rp0</strong>
+  </div>
+</div>
+
+<div class="card">
+  <h2>♡ Informasi Pembeli</h2>
+
+  <div class="info-row">
+    <span>Nama</span>
+    <span id="customerName">-</span>
+  </div>
+
+  <div class="info-row">
+    <span>Nomor HP</span>
+    <span id="customerPhone">-</span>
+  </div>
+
+  <div class="info-row">
+    <span>Alamat</span>
+    <span id="shippingAddress">-</span>
+  </div>
+</div>
+
+<div class="card">
+  <button id="refreshButton" onclick="loadInvoice()">
+    ↻ Periksa Status Pembayaran
+  </button>
+
+  <a class="back" href="/">Kembali ke GUMI STORE</a>
+
+  <div class="note">
+    Terima kasih sudah berbelanja di GUMI STORE ♡<br>
+    Simpan nomor invoice ini sebagai bukti pesanan.
+  </div>
+</div>
+
+<div id="errorBox" class="card error hidden"></div>
 
 </main>
 
 <script>
-const rupiah = n =>
-  new Intl.NumberFormat("id-ID",{
+const params = new URLSearchParams(location.search);
+const orderId = params.get("order");
+
+let countdownInterval = null;
+let pollingInterval = null;
+let currentExpiry = null;
+let loading = false;
+
+const money = value =>
+  new Intl.NumberFormat("id-ID", {
     style:"currency",
     currency:"IDR",
     maximumFractionDigits:0
-  }).format(n);
+  }).format(Number(value) || 0);
 
-function esc(value){
-  return String(value ?? "").replace(/[&<>"']/g,c=>({
+const esc = value =>
+  String(value ?? "").replace(/[&<>"']/g, char => ({
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
     '"':"&quot;",
     "'":"&#39;"
-  }[c]));
-}
+  }[char]));
 
-const params = new URLSearchParams(location.search);
-const orderId = params.get("order");
-
-let currentOrder = null;
-let refreshTimer = null;
-
-const content = document.querySelector("#content");
-
-const statuses = {
-  pending:{
-    label:"MENUNGGU PEMBAYARAN",
-    class:""
-  },
-  paid:{
-    label:"PEMBAYARAN BERHASIL ♡",
-    class:"paid"
-  },
-  expired:{
-    label:"PESANAN KEDALUWARSA",
-    class:"expired"
-  },
-  cancelled:{
-    label:"PESANAN DIBATALKAN",
-    class:"cancelled"
-  },
-  failed:{
-    label:"PEMBAYARAN GAGAL",
-    class:"failed"
-  }
+const statusLabels = {
+  pending:"Menunggu pembayaran",
+  paid:"Pembayaran berhasil",
+  expired:"Kedaluwarsa",
+  cancelled:"Dibatalkan",
+  failed:"Pembayaran gagal"
 };
 
-async function loadInvoice(){
+const orderLabels = {
+  waiting_payment:"Menunggu pembayaran",
+  processing:"Sedang diproses",
+  shipped:"Sedang dikirim",
+  completed:"Selesai",
+  cancelled:"Dibatalkan"
+};
 
-  if(!orderId){
-    content.textContent = "Nomor pesanan tidak ditemukan.";
+function showError(message){
+  const box = document.getElementById("errorBox");
+  box.classList.remove("hidden");
+  box.textContent = message;
+}
+
+function renderStatus(order){
+  const status = order.payment_status || "pending";
+  const box = document.getElementById("statusBox");
+
+  box.className = "status";
+
+  if(status === "paid"){
+    box.classList.add("paid");
+    box.innerHTML = `
+      <strong>♡ Pembayaran berhasil!</strong>
+      <small>Terima kasih. Pesananmu sedang kami proses.</small>
+    `;
+  }else if(status === "expired"){
+    box.classList.add("expired");
+    box.innerHTML = `
+      <strong>Waktu pembayaran habis</strong>
+      <small>Silakan hubungi admin jika sudah melakukan pembayaran.</small>
+    `;
+  }else if(status === "cancelled" || status === "failed"){
+    box.classList.add(status);
+    box.innerHTML = `
+      <strong>${esc(statusLabels[status])}</strong>
+      <small>Silakan hubungi admin untuk bantuan.</small>
+    `;
+  }else{
+    box.innerHTML = `
+      <strong>Menunggu pembayaran</strong>
+      <small>Silakan selesaikan pembayaran melalui halaman pembayaran.</small>
+    `;
+  }
+
+  document.getElementById("paymentStatus").textContent =
+    statusLabels[status] || status;
+
+  document.getElementById("orderStatus").textContent =
+    orderLabels[order.order_status] || order.order_status || "-";
+
+  const timerBox = document.getElementById("timerBox");
+
+  if(status === "pending" && order.expires_at){
+    currentExpiry = Number(order.expires_at);
+    timerBox.classList.remove("hidden");
+    startCountdown();
+  }else{
+    timerBox.classList.add("hidden");
+    stopCountdown();
+  }
+}
+
+function renderItems(items){
+  const container = document.getElementById("items");
+
+  if(!Array.isArray(items) || items.length === 0){
+    container.innerHTML = `
+      <div class="note">Belum ada rincian produk.</div>
+    `;
     return;
   }
 
-  try{
+  container.innerHTML = items.map(item => `
+    <div class="product">
+      <div class="product-name">
+        ${esc(item.product_name)}
+      </div>
 
+      <div class="product-detail">
+        <span>
+          ${money(item.price)} × ${Number(item.quantity) || 0}
+        </span>
+        <strong>${money(item.subtotal)}</strong>
+      </div>
+    </div>
+  `).join("");
+}
+
+function startCountdown(){
+  stopCountdown();
+
+  function update(){
+    if(!currentExpiry) return;
+
+    const remaining = Math.max(
+      0,
+      Math.floor((currentExpiry - Date.now()) / 1000)
+    );
+
+    const minutes = Math.floor(remaining / 60);
+    const seconds = remaining % 60;
+
+    document.getElementById("countdown").textContent =
+      `${String(minutes).padStart(2,"0")}:${String(seconds).padStart(2,"0")}`;
+
+    if(remaining <= 0){
+      stopCountdown();
+      document.getElementById("countdown").textContent = "00:00";
+    }
+  }
+
+  update();
+  countdownInterval = setInterval(update, 1000);
+}
+
+function stopCountdown(){
+  if(countdownInterval){
+    clearInterval(countdownInterval);
+    countdownInterval = null;
+  }
+}
+
+async function loadInvoice(){
+  if(loading) return;
+
+  if(!orderId){
+    showError("Nomor invoice tidak ditemukan pada alamat halaman.");
+    return;
+  }
+
+  loading = true;
+
+  const button = document.getElementById("refreshButton");
+  button.disabled = true;
+  button.textContent = "Memeriksa...";
+
+  try{
     const response = await fetch(
-      "/api/orders/" + encodeURIComponent(orderId),
+      `/api/orders/${encodeURIComponent(orderId)}`,
       {cache:"no-store"}
     );
 
-    const order = await response.json();
+    const data = await response.json();
 
     if(!response.ok){
-      throw Error(order.error || "Invoice tidak ditemukan.");
+      throw new Error(data.error || "Invoice tidak dapat dimuat.");
     }
 
-    currentOrder = order;
+    document.getElementById("errorBox").classList.add("hidden");
 
-    renderInvoice(order);
+    document.getElementById("invoiceNumber").textContent =
+      data.invoice_number || "-";
+
+    document.getElementById("customerName").textContent =
+      data.customer_name || "-";
+
+    document.getElementById("customerPhone").textContent =
+      data.customer_phone || "-";
+
+    document.getElementById("shippingAddress").textContent =
+      data.shipping_address || "-";
+
+    document.getElementById("totalAmount").textContent =
+      money(data.total_amount);
+
+    renderItems(data.items);
+    renderStatus(data);
+
+    if(data.payment_status !== "pending"){
+      if(pollingInterval){
+        clearInterval(pollingInterval);
+        pollingInterval = null;
+      }
+    }
 
   }catch(error){
-
-    content.innerHTML = `
-      <div class="status failed">
-        INVOICE TIDAK DAPAT DIMUAT
-      </div>
-      <p class="subtitle">${esc(error.message)}</p>
-      <button onclick="loadInvoice()">Coba lagi</button>
-    `;
-
+    showError(error.message || "Terjadi kesalahan saat memuat invoice.");
+  }finally{
+    loading = false;
+    button.disabled = false;
+    button.textContent = "↻ Periksa Status Pembayaran";
   }
 }
-
-function renderInvoice(order){
-
-  const status = statuses[order.payment_status] || {
-    label:order.payment_status,
-    class:""
-  };
-
-  const deadline = order.expires_at
-    ? new Date(order.expires_at).getTime()
-    : null;
-
-  content.innerHTML = `
-
-    <div class="status ${status.class}">
-      ${esc(status.label)}
-    </div>
-
-    <div class="line">
-      <span class="label">Invoice</span>
-      <b>${esc(order.invoice_number)}</b>
-    </div>
-
-    <div class="line">
-      <span class="label">Nama penerima</span>
-      <b>${esc(order.customer_name)}</b>
-    </div>
-
-    <div class="line">
-      <span class="label">Nomor WhatsApp</span>
-      <b>${esc(order.customer_phone)}</b>
-    </div>
-
-    <div class="line">
-      <span class="label">Alamat</span>
-      <b>${esc(order.shipping_address)}</b>
-    </div>
-
-    <div class="line">
-      <span class="label">Total pembayaran</span>
-      <span class="total">${rupiah(order.total_amount)}</span>
-    </div>
-
-    <div id="timer" class="timer"></div>
-
-    ${
-      order.payment_status === "pending"
-      ? `
-        <p class="subtitle">
-          Segera selesaikan pembayaran sebelum batas waktu berakhir.
-        </p>
-      `
-      : order.payment_status === "paid"
-      ? `
-        <p class="subtitle">
-          Terima kasih! Pembayaran kamu sudah kami terima ♡
-        </p>
-      `
-      : `
-        <p class="subtitle">
-          Jika kamu sudah membayar tetapi status belum berubah,
-          silakan hubungi admin GUMI STORE.
-        </p>
-      `
-    }
-
-    <small>
-      Simpan nomor invoice ini untuk pengecekan pesanan.
-      Status pembayaran diperbarui otomatis.
-    </small>
-
-    <button class="secondary" onclick="copyInvoice()">
-      Salin nomor invoice
-    </button>
-
-    <button onclick="loadInvoice()">
-      Perbarui status pembayaran
-    </button>
-
-    <p id="message"></p>
-  `;
-
-  updateTimer(deadline,order.payment_status);
-
-}
-
-function updateTimer(deadline,paymentStatus){
-
-  const timer = document.querySelector("#timer");
-
-  if(!timer) return;
-
-  if(paymentStatus !== "pending" || !deadline){
-    timer.textContent = "";
-    return;
-  }
-
-  const remaining = deadline - Date.now();
-
-  if(remaining <= 0){
-
-    timer.textContent =
-      "Waktu pembayaran telah berakhir. Menunggu pembaruan status.";
-
-    return;
-  }
-
-  const minutes = Math.floor(remaining / 60000);
-
-  const seconds = Math.floor(
-    (remaining % 60000) / 1000
-  );
-
-  timer.textContent =
-    `Selesaikan pembayaran dalam ${minutes}:${String(seconds).padStart(2,"0")}`;
-
-}
-
-async function copyInvoice(){
-
-  if(!currentOrder) return;
-
-  const message = document.querySelector("#message");
-
-  try{
-
-    await navigator.clipboard.writeText(
-      currentOrder.invoice_number
-    );
-
-    message.textContent = "Nomor invoice berhasil disalin ♡";
-
-  }catch{
-
-    message.textContent =
-      "Silakan salin nomor invoice secara manual: " +
-      currentOrder.invoice_number;
-
-  }
-}
-
-// Perbarui status dari server setiap 10 detik
-function startRefresh(){
-
-  if(refreshTimer) clearInterval(refreshTimer);
-
-  refreshTimer = setInterval(async ()=>{
-
-    if(
-      currentOrder &&
-      ["pending"].includes(currentOrder.payment_status)
-    ){
-      await loadInvoice();
-    }
-
-  },10000);
-
-}
-
-// Countdown diperbarui setiap detik
-setInterval(()=>{
-
-  if(currentOrder){
-    updateTimer(
-      currentOrder.expires_at
-        ? new Date(currentOrder.expires_at).getTime()
-        : null,
-      currentOrder.payment_status
-    );
-  }
-
-},1000);
 
 loadInvoice();
-startRefresh();
 
+pollingInterval = setInterval(() => {
+  loadInvoice();
+}, 10000);
 </script>
 
 </body>
