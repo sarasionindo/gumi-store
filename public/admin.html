@@ -1,0 +1,235 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - GUMI STORE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff7fa;color:#553744;font:15px system-ui,sans-serif}
+header{background:#ffe3ed;padding:22px;text-align:center}
+h1{margin:0;color:#b84e78;letter-spacing:2px}
+main{max-width:850px;margin:auto;padding:18px}
+.card{background:white;border:1px solid #f2dce4;border-radius:15px;padding:16px;margin:15px 0}
+h2{color:#b84e78;margin-top:0}
+input,textarea,select{width:100%;padding:11px;border:1px solid #e8cbd6;border-radius:9px;margin:6px 0 12px;font:inherit}
+label{font-size:13px;font-weight:700}
+button{border:0;border-radius:20px;padding:10px 16px;background:#b84e78;color:white;font-weight:700;cursor:pointer;margin:4px}
+button.secondary{background:#f5d7e2;color:#713d52}
+button.danger{background:#555}
+.item{border:1px solid #f2dce4;border-radius:12px;padding:12px;margin:10px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.item small{display:block;color:#987f89}
+#message{color:#b84e78;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+<h1>GUMI STORE</h1>
+<p>Admin Dashboard ♡</p>
+</header>
+
+<main>
+<div class="card">
+<h2>Login Admin</h2>
+<label>Admin Key</label>
+<input id="adminKey" type="password" placeholder="Masukkan admin key">
+<button onclick="login()">Masuk</button>
+<p id="message"></p>
+</div>
+
+<div id="dashboard" hidden>
+<div class="card">
+<h2>Tambah Kategori</h2>
+<input id="catName" placeholder="Nama kategori">
+<button onclick="addCategory()">Tambah kategori</button>
+<div id="categoryList"></div>
+</div>
+
+<div class="card">
+<h2>Tambah Produk</h2>
+<label>Nama produk</label>
+<input id="productName" placeholder="Nama produk">
+
+<label>Kategori</label>
+<select id="productCategory"></select>
+
+<label>Deskripsi</label>
+<textarea id="productDescription" placeholder="Deskripsi produk"></textarea>
+
+<label>Harga (Rp)</label>
+<input id="productPrice" type="number" min="0" placeholder="Contoh: 50000">
+
+<label>Stok</label>
+<input id="productStock" type="number" min="0" value="1">
+
+<label>URL Foto Produk</label>
+<input id="productImage" type="url" placeholder="https://...">
+
+<label>Status</label>
+<select id="productStatus">
+<option value="available">Tersedia</option>
+<option value="sold_out">SOLD OUT</option>
+<option value="hidden">Disembunyikan</option>
+</select>
+
+<button onclick="addProduct()">Simpan produk</button>
+</div>
+
+<div class="card">
+<h2>Daftar Produk</h2>
+<div id="productList"></div>
+</div>
+</div>
+</main>
+
+<script>
+let key="";
+
+async function api(url,method="GET",body=null){
+  let options={
+    method,
+    headers:{"Content-Type":"application/json","x-admin-key":key}
+  };
+  if(body)options.body=JSON.stringify(body);
+
+  let response=await fetch(url,options);
+  let result=await response.json();
+
+  if(!response.ok)throw Error(result.error||"Terjadi kesalahan");
+  return result;
+}
+
+async function login(){
+  key=document.querySelector("#adminKey").value.trim();
+  let msg=document.querySelector("#message");
+
+  try{
+    await loadDashboard();
+    document.querySelector("#dashboard").hidden=false;
+    msg.textContent="Login berhasil ♡";
+  }catch(e){
+    msg.textContent=e.message;
+  }
+}
+
+async function loadDashboard(){
+  let data=await api("/api/store");
+  renderCategories(data.categories||[]);
+  renderProducts(data.products||[]);
+}
+
+function renderCategories(categories){
+  document.querySelector("#productCategory").innerHTML=
+    categories.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+
+  document.querySelector("#categoryList").innerHTML=
+    categories.map(c=>`
+      <div class="item">
+        <span>${esc(c.name)}</span>
+        <button class="danger" onclick="deleteCategory('${c.id}')">Hapus</button>
+      </div>
+    `).join("")||"<p>Belum ada kategori.</p>";
+}
+
+function renderProducts(products){
+  document.querySelector("#productList").innerHTML=
+    products.map(p=>`
+      <div class="item">
+        <div>
+          <b>${esc(p.name)}</b>
+          <small>Rp ${Number(p.price).toLocaleString("id-ID")} · Stok: ${p.stock} · ${esc(p.status)}</small>
+        </div>
+        <button class="secondary" onclick="editProduct('${p.id}')">Edit</button>
+        <button class="danger" onclick="deleteProduct('${p.id}')">Hapus</button>
+      </div>
+    `).join("")||"<p>Belum ada produk.</p>";
+}
+
+async function addCategory(){
+  let name=document.querySelector("#catName").value.trim();
+  if(!name)return alert("Isi nama kategori dulu.");
+
+  try{
+    await api("/api/admin/categories","POST",{name});
+    document.querySelector("#catName").value="";
+    await loadDashboard();
+    alert("Kategori berhasil ditambahkan ♡");
+  }catch(e){alert(e.message)}
+}
+
+async function addProduct(){
+  let body={
+    name:document.querySelector("#productName").value.trim(),
+    category_id:document.querySelector("#productCategory").value,
+    description:document.querySelector("#productDescription").value,
+    price:Number(document.querySelector("#productPrice").value),
+    stock:Number(document.querySelector("#productStock").value),
+    image_url:document.querySelector("#productImage").value.trim(),
+    status:document.querySelector("#productStatus").value
+  };
+
+  if(!body.name||!body.category_id||!body.price){
+    return alert("Lengkapi nama, kategori, dan harga produk.");
+  }
+
+  try{
+    await api("/api/admin/products","POST",body);
+    alert("Produk berhasil ditambahkan ♡");
+    document.querySelector("#productName").value="";
+    document.querySelector("#productDescription").value="";
+    document.querySelector("#productPrice").value="";
+    document.querySelector("#productImage").value="";
+    await loadDashboard();
+  }catch(e){alert(e.message)}
+}
+
+async function editProduct(id){
+  try{
+    let data=await api("/api/store");
+    let p=data.products.find(x=>x.id===id);
+    if(!p)return alert("Produk tidak ditemukan.");
+
+    let name=prompt("Nama produk:",p.name);
+    if(name===null)return;
+    let price=prompt("Harga:",p.price);
+    if(price===null)return;
+    let stock=prompt("Stok:",p.stock);
+    if(stock===null)return;
+    let status=prompt("Status: available / sold_out / hidden",p.status);
+    if(status===null)return;
+
+    await api("/api/admin/products/"+id,"PATCH",{
+      name,price:Number(price),stock:Number(stock),status
+    });
+
+    alert("Produk berhasil diperbarui ♡");
+    await loadDashboard();
+  }catch(e){alert(e.message)}
+}
+
+async function deleteProduct(id){
+  if(!confirm("Yakin ingin menghapus produk ini?"))return;
+  try{
+    await api("/api/admin/products/"+id,"DELETE");
+    await loadDashboard();
+    alert("Produk dihapus.");
+  }catch(e){alert(e.message)}
+}
+
+async function deleteCategory(id){
+  if(!confirm("Yakin ingin menghapus kategori ini?"))return;
+  try{
+    await api("/api/admin/categories/"+id,"DELETE");
+    await loadDashboard();
+  }catch(e){alert(e.message)}
+}
+
+function esc(s){
+  return String(s||"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+</script>
+</body>
+</html>
