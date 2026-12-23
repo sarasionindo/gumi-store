@@ -1,4 +1,3 @@
-
 require("dotenv").config();
 
 const express = require("express");
@@ -12,7 +11,10 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 
-// Security headers dasar
+// ==============================
+// SECURITY HEADERS
+// ==============================
+
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
@@ -37,6 +39,10 @@ const SUPABASE_SECRET_KEY =
 const APP_BASE_URL = (process.env.APP_BASE_URL || "")
   .trim()
   .replace(/\/+$/, "");
+
+// ==============================
+// VALIDASI ENVIRONMENT
+// ==============================
 
 if (
   !SUPABASE_URL ||
@@ -70,6 +76,10 @@ if (APP_BASE_URL) {
     process.exit(1);
   }
 }
+
+// ==============================
+// KONEKSI
+// ==============================
 
 const supabase = createClient(
   SUPABASE_URL,
@@ -157,6 +167,48 @@ function validImageUrl(value) {
   }
 }
 
+// ==============================
+// TOKEN KEAMANAN INVOICE
+// ==============================
+
+function createInvoiceToken() {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+function hashInvoiceToken(token) {
+  return crypto
+    .createHash("sha256")
+    .update(token)
+    .digest("hex");
+}
+
+function verifyInvoiceToken(token, storedHash) {
+  if (
+    typeof token !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(token) ||
+    typeof storedHash !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(storedHash)
+  ) {
+    return false;
+  }
+
+  const suppliedHash = Buffer.from(
+    hashInvoiceToken(token),
+    "hex"
+  );
+
+  const expectedHash = Buffer.from(storedHash, "hex");
+
+  return crypto.timingSafeEqual(
+    suppliedHash,
+    expectedHash
+  );
+}
+
+// ==============================
+// KATEGORI
+// ==============================
+
 async function categoryExists(categoryId) {
   if (!categoryId) return true;
   if (!validId(categoryId)) return false;
@@ -172,8 +224,10 @@ async function categoryExists(categoryId) {
   return Boolean(data);
 }
 
-// Status pembayaran yang lebih tinggi tidak boleh
-// ditimpa oleh notifikasi lama.
+// ==============================
+// STATUS PEMBAYARAN
+// ==============================
+
 function paymentStatusRank(status) {
   const ranks = {
     pending: 1,
@@ -410,6 +464,11 @@ app.post("/api/orders", async (req, res) => {
       });
     }
 
+    // Buat token invoice sebelum reservasi.
+    const invoiceAccessToken = createInvoiceToken();
+    const invoiceAccessTokenHash =
+      hashInvoiceToken(invoiceAccessToken);
+
     const { data, error } = await supabase.rpc(
       "reserve_product_order",
       {
@@ -441,17 +500,26 @@ app.post("/api/orders", async (req, res) => {
       throw new Error("Data pesanan tidak valid.");
     }
 
-    const { error: updateError } = await supabase
-      .from("orders")
-      .update({
-        midtrans_order_id: invoice
-      })
-      .eq("id", orderId);
+    // Simpan hash token dan nomor transaksi.
+    const { data: updatedOrder, error: updateError } =
+      await supabase
+        .from("orders")
+        .update({
+          midtrans_order_id: invoice,
+          invoice_access_token_hash: invoiceAccessTokenHash
+        })
+        .eq("id", orderId)
+        .select("id")
+        .maybeSingle();
 
     if (updateError) throw updateError;
 
+    if (!updatedOrder) {
+      throw new Error("Gagal mengamankan invoice.");
+    }
+
     const finishUrl =
-      `${APP_BASE_URL}/invoice.html?order=${encodeURIComponent(orderId)}`;
+      `${APP_BASE_URL}/invoice.html?order=${encodeURIComponent(orderId)}&token=${encodeURIComponent(invoiceAccessToken)}`;
 
     const transaction = await snap.createTransaction({
       transaction_details: {
@@ -488,6 +556,7 @@ app.post("/api/orders", async (req, res) => {
       invoice_number: invoice,
       token: transaction.token,
       redirect_url: transaction.redirect_url,
+      invoice_url: finishUrl,
       expires_at: new Date(
         reservedOrder.expires_at
       ).getTime()
@@ -514,15 +583,19 @@ app.post("/api/orders", async (req, res) => {
 
 // ==============================
 // DETAIL INVOICE
+// MEMERLUKAN TOKEN AKSES
 // ==============================
 
 app.get("/api/orders/:id", async (req, res) => {
+  res.set("Cache-Control", "no-store, private");
+  res.set("Pragma", "no-cache");
+
   try {
     await expireOrders();
 
     if (!validId(req.params.id)) {
-      return res.status(400).json({
-        error: "ID invoice tidak valid."
+      return res.status(404).json({
+        error: "Invoice tidak ditemukan."
       });
     }
 
@@ -540,6 +613,20 @@ app.get("/api/orders/:id", async (req, res) => {
       });
     }
 
+    // Verifikasi token akses invoice.
+    const suppliedToken = req.query.token;
+
+    if (
+      !verifyInvoiceToken(
+        suppliedToken,
+        order.invoice_access_token_hash
+      )
+    ) {
+      return res.status(404).json({
+        error: "Invoice tidak ditemukan atau akses tidak valid."
+      });
+    }
+
     const { data: items, error: itemsError } =
       await supabase
         .from("order_items")
@@ -550,17 +637,19 @@ app.get("/api/orders/:id", async (req, res) => {
 
     if (itemsError) throw itemsError;
 
-    res.set("Cache-Control", "no-store");
-
     res.json({
       id: order.id,
       invoice_number: order.invoice_number,
       customer_name: order.customer_name,
       customer_phone: order.customer_phone,
+      customer_email: order.customer_email,
       shipping_address: order.shipping_address,
+      shipping_city: order.shipping_city,
+      shipping_postal_code: order.shipping_postal_code,
       total_amount: Number(order.total_amount),
       payment_status: order.payment_status,
       order_status: order.order_status,
+      created_at: order.created_at,
       expires_at: order.expires_at
         ? new Date(order.expires_at).getTime()
         : null,
@@ -776,7 +865,6 @@ app.post("/api/midtrans/notification", async (req, res) => {
       await releaseOrder(order.id, "failed");
     }
 
-    // Notifikasi status lain tidak mengubah status pesanan.
     res.json({
       received: true
     });
@@ -1142,9 +1230,6 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
 
     update.updated_at = new Date().toISOString();
 
-    // Kondisi status reserved diperiksa lagi saat UPDATE.
-    // Ini melindungi produk jika reservasi terjadi setelah
-    // pemeriksaan awal di atas.
     const { data, error } = await supabase
       .from("products")
       .update(update)
@@ -1166,6 +1251,16 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
   } catch (error) {
     fail(res, error);
   }
+});
+
+// ==============================
+// 404 API
+// ==============================
+
+app.use("/api", (req, res) => {
+  res.status(404).json({
+    error: "Endpoint tidak ditemukan."
+  });
 });
 
 // ==============================
