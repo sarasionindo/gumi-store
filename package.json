@@ -1,0 +1,14 @@
+{
+  "name": "gumi-store",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GUMI STORE preloved shop starter",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "midtrans-client": "^1.4.2"
+  }
+}
