@@ -374,9 +374,39 @@ app.delete("/api/admin/categories/:id", adminOnly, async (req, res) => {
   }
 });
 
+
+// Tambah produk
 app.post("/api/admin/products", adminOnly, async (req, res) => {
   try {
-    const { name, description, price, image, category_id } = req.body;
+    const {
+      name,
+      description,
+      price,
+      image_url,
+      stock,
+      category_id,
+      status
+    } = req.body;
+
+    if (!name || !Number.isFinite(Number(price)) || Number(price) <= 0) {
+      return res.status(400).json({
+        error: "Nama dan harga produk wajib diisi dengan benar."
+      });
+    }
+
+    const allowedStatuses = [
+      "available", "sold_out", "hidden"
+    ];
+
+    const productStatus = status || "available";
+
+    if (!allowedStatuses.includes(productStatus)) {
+      return res.status(400).json({
+        error: "Status produk tidak valid."
+      });
+    }
+
+    const productStock = Math.max(0, Number(stock ?? 1));
 
     const { data, error } = await supabase
       .from("products")
@@ -384,34 +414,60 @@ app.post("/api/admin/products", adminOnly, async (req, res) => {
         name,
         description: description || "",
         price: Number(price),
-        image_url: image || "",
+        image_url: image_url || "",
         category_id: category_id || null,
-        stock: 1,
-        status: "available"
+        stock: productStatus === "sold_out" ? 0 : productStock,
+        status: productStatus
       })
-      .select().single();
+      .select()
+      .single();
 
     if (error) throw error;
+
     res.json(data);
   } catch (e) {
     fail(res, e);
   }
 });
 
-app.put("/api/admin/products/:id", adminOnly, async (req, res) => {
+// Edit produk
+app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
   try {
     const p = req.body;
     const update = {};
 
     if (p.name !== undefined) update.name = p.name;
     if (p.description !== undefined) update.description = p.description;
-    if (p.price !== undefined) update.price = Number(p.price);
-    if (p.image !== undefined) update.image_url = p.image;
+    if (p.price !== undefined) {
+      if (!Number.isFinite(Number(p.price)) || Number(p.price) <= 0) {
+        return res.status(400).json({ error: "Harga tidak valid." });
+      }
+      update.price = Number(p.price);
+    }
+
+    if (p.image_url !== undefined) update.image_url = p.image_url;
     if (p.category_id !== undefined) update.category_id = p.category_id;
+
+    if (p.stock !== undefined) {
+      const stock = Number(p.stock);
+      if (!Number.isInteger(stock) || stock < 0) {
+        return res.status(400).json({ error: "Stok tidak valid." });
+      }
+      update.stock = stock;
+    }
+
     if (p.status !== undefined) {
+      const allowedStatuses = [
+        "available", "sold_out", "hidden"
+      ];
+
+      if (!allowedStatuses.includes(p.status)) {
+        return res.status(400).json({ error: "Status tidak valid." });
+      }
+
       update.status = p.status;
-      if (p.status === "sold") update.stock = 0;
-      if (p.status === "available") update.stock = 1;
+
+      if (p.status === "sold_out") update.stock = 0;
     }
 
     update.updated_at = new Date().toISOString();
@@ -420,9 +476,11 @@ app.put("/api/admin/products/:id", adminOnly, async (req, res) => {
       .from("products")
       .update(update)
       .eq("id", req.params.id)
-      .select().single();
+      .select()
+      .single();
 
     if (error) throw error;
+
     res.json(data);
   } catch (e) {
     fail(res, e);
