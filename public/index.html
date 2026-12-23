@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffe3ed">
 <meta name="description" content="GUMI STORE - preloved pieces, ready for a new home.">
+<meta name="referrer" content="no-referrer">
 <title>GUMI STORE</title>
 
 <style>
@@ -221,35 +222,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{
   </div>
 
   <label for="buyerName">Nama penerima</label>
-  <input
-    id="buyerName"
-    name="buyer_name"
-    maxlength="100"
-    autocomplete="name"
-    required
-  >
+  <input id="buyerName" name="buyer_name" maxlength="100"
+    autocomplete="name" required>
 
   <label for="buyerPhone">Nomor WhatsApp</label>
-  <input
-    id="buyerPhone"
-    name="phone"
-    type="tel"
-    maxlength="25"
-    autocomplete="tel"
-    placeholder="Contoh: 081234567890"
-    required
-  >
+  <input id="buyerPhone" name="phone" type="tel" maxlength="25"
+    autocomplete="tel" placeholder="Contoh: 081234567890" required>
 
   <label for="buyerAddress">Alamat lengkap</label>
-  <textarea
-    id="buyerAddress"
-    name="address"
-    rows="3"
-    maxlength="1000"
-    autocomplete="street-address"
+  <textarea id="buyerAddress" name="address" rows="3"
+    maxlength="1000" autocomplete="street-address"
     placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kota..."
-    required
-  ></textarea>
+    required></textarea>
 
   <p class="muted">
     Stok ditahan maksimal 15 menit setelah pesanan dibuat.
@@ -283,8 +267,8 @@ const rupiah=n=>new Intl.NumberFormat("id-ID",{
   maximumFractionDigits:0
 }).format(Number(n)||0);
 
-function esc(s){
-  return String(s??"").replace(/[&<>"']/g,c=>({
+function esc(value){
+  return String(value??"").replace(/[&<>"']/g,c=>({
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
@@ -399,14 +383,11 @@ function render(){
       const reserved=p.status==="reserved";
       const available=!unavailable&&!reserved&&p.status==="available";
 
-      const image=safeImage(p.image||p.image_url);
-
       return `
       <article class="card">
         <img
           class="photo"
-          src="${esc(image)}"
-          onerror="this.onerror=null;this.src='${placeholderImage}'"
+          src="${esc(safeImage(p.image||p.image_url))}"
           alt="${esc(p.name)}"
           loading="lazy"
         >
@@ -434,6 +415,13 @@ function render(){
       </article>`;
     }).join("")
     :'<p class="empty">Belum ada produk di kategori ini ♡</p>';
+
+  document.querySelectorAll(".photo").forEach(img=>{
+    img.onerror=()=>{
+      img.onerror=null;
+      img.src=placeholderImage;
+    };
+  });
 
   document.querySelectorAll("[data-buy]").forEach(button=>{
     button.onclick=()=>{
@@ -476,7 +464,7 @@ function validPhone(phone){
 }
 
 function validateCheckout(body){
-  if(!body.buyer_name||body.buyer_name.trim().length<2){
+  if(!body.buyer_name||body.buyer_name.length<2){
     return "Nama penerima minimal 2 karakter.";
   }
 
@@ -484,7 +472,7 @@ function validateCheckout(body){
     return "Nomor WhatsApp tidak valid. Periksa kembali nomornya ya.";
   }
 
-  if(!body.address||body.address.trim().length<10){
+  if(!body.address||body.address.length<10){
     return "Alamat lengkap minimal 10 karakter.";
   }
 
@@ -509,7 +497,6 @@ $("#orderForm").onsubmit=async event=>{
 
   const form=new FormData(event.target);
 
-  // Pertahankan nama field sesuai kontrak checkout yang sudah digunakan.
   const body={
     buyer_name:String(form.get("buyer_name")||"").trim(),
     phone:String(form.get("phone")||"").trim(),
@@ -547,20 +534,35 @@ $("#orderForm").onsubmit=async event=>{
     try{
       result=await response.json();
     }catch{
-      throw Error("Server tidak memberikan respons yang bisa dibaca. Silakan periksa status pesanan sebelum mencoba lagi.");
+      throw Error("Server tidak memberikan respons yang bisa dibaca. Periksa status pesanan sebelum mencoba lagi.");
     }
 
     if(!response.ok){
       throw Error(result.error||"Pesanan gagal dibuat.");
     }
 
-    if(!result.redirect_url){
-      throw Error("Link pembayaran belum tersedia. Jangan mengirim pesanan berulang kali sebelum memeriksa statusnya.");
+    // Pastikan server memberikan link pembayaran dan invoice aman.
+    if(!result.redirect_url||!result.invoice_url){
+      throw Error("Link pembayaran atau invoice belum tersedia. Jangan membuat pesanan ulang sebelum memeriksa status pesanan.");
+    }
+
+    let paymentUrl;
+
+    try{
+      paymentUrl=new URL(result.redirect_url);
+    }catch{
+      throw Error("Link pembayaran tidak valid.");
+    }
+
+    if(paymentUrl.protocol!=="https:"){
+      throw Error("Link pembayaran tidak aman.");
     }
 
     setMessage("Pesanan berhasil dibuat. Mengalihkan ke pembayaran...");
 
-    location.assign(result.redirect_url);
+    // Midtrans akan mengarahkan pembeli ke invoice melalui finish URL
+    // yang sudah diatur oleh server.
+    location.assign(paymentUrl.href);
 
   }catch(error){
     setMessage(
@@ -578,13 +580,12 @@ $("#orderForm").onsubmit=async event=>{
 
 load();
 
-// Perbarui katalog secara berkala agar status stok tetap aktual.
+// Perbarui katalog setiap 10 detik selama checkout tidak terbuka.
 setInterval(()=>{
   if(!$("#checkout").open){
     load();
   }
 },10000);
-
 </script>
 </body>
 </html>
