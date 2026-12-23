@@ -9,7 +9,18 @@ const midtransClient = require("midtrans-client");
 
 const app = express();
 
+app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
+
+// Security headers dasar
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+
 app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 3000;
@@ -38,12 +49,21 @@ if (
   process.exit(1);
 }
 
+if (ADMIN_KEY.length < 24) {
+  console.error("ADMIN_KEY harus minimal 24 karakter.");
+  process.exit(1);
+}
+
 if (APP_BASE_URL) {
   try {
     const url = new URL(APP_BASE_URL);
 
-    if (!["http:", "https:"].includes(url.protocol)) {
-      throw new Error("APP_BASE_URL harus menggunakan HTTP atau HTTPS.");
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password
+    ) {
+      throw new Error("APP_BASE_URL tidak valid.");
     }
   } catch (error) {
     console.error("APP_BASE_URL tidak valid:", error.message);
@@ -66,7 +86,7 @@ const snap = new midtransClient.Snap({
 // UTILITAS
 // ==============================
 
-function fail(res, error, status = 400) {
+function fail(res, error, status = 500) {
   console.error(error);
 
   return res.status(status).json({
@@ -119,6 +139,56 @@ function safeDate(value) {
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
+function validImageUrl(value) {
+  const imageUrl = cleanText(value, 2000);
+
+  if (!imageUrl) return true;
+
+  try {
+    const url = new URL(imageUrl);
+
+    return (
+      ["http:", "https:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function categoryExists(categoryId) {
+  if (!categoryId) return true;
+  if (!validId(categoryId)) return false;
+
+  const { data, error } = await supabase
+    .from("categories")
+    .select("id")
+    .eq("id", categoryId)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  return Boolean(data);
+}
+
+// Status pembayaran yang lebih tinggi tidak boleh
+// ditimpa oleh notifikasi lama.
+function paymentStatusRank(status) {
+  const ranks = {
+    pending: 1,
+    authorize: 2,
+    capture: 3,
+    settlement: 5,
+    expire: 4,
+    cancel: 4,
+    deny: 4,
+    failure: 4
+  };
+
+  return ranks[status] || 0;
+}
+
 // ==============================
 // KEDALUWARSA PESANAN
 // ==============================
@@ -168,18 +238,24 @@ async function recordPaymentOnce(order, body, amount) {
     throw new Error("ID transaksi Midtrans tidak tersedia.");
   }
 
+  const newStatus = cleanText(body.transaction_status, 50);
+
+  if (!newStatus) {
+    throw new Error("Status transaksi tidak tersedia.");
+  }
+
   const paymentData = {
     order_id: order.id,
     provider: "midtrans",
     transaction_id: transactionId,
-    transaction_status: body.transaction_status,
-    payment_type: body.payment_type || null,
+    transaction_status: newStatus,
+    payment_type: cleanText(body.payment_type, 100) || null,
     gross_amount: amount
   };
 
   const { data: existing, error: checkError } = await supabase
     .from("payments")
-    .select("id,order_id")
+    .select("id,order_id,transaction_status")
     .eq("transaction_id", transactionId)
     .maybeSingle();
 
@@ -192,16 +268,21 @@ async function recordPaymentOnce(order, body, amount) {
       );
     }
 
-    const { error: updateError } = await supabase
-      .from("payments")
-      .update({
-        transaction_status: paymentData.transaction_status,
-        payment_type: paymentData.payment_type,
-        gross_amount: paymentData.gross_amount
-      })
-      .eq("id", existing.id);
+    if (
+      paymentStatusRank(newStatus) >
+      paymentStatusRank(existing.transaction_status)
+    ) {
+      const { error: updateError } = await supabase
+        .from("payments")
+        .update({
+          transaction_status: newStatus,
+          payment_type: paymentData.payment_type,
+          gross_amount: amount
+        })
+        .eq("id", existing.id);
 
-    if (updateError) throw updateError;
+      if (updateError) throw updateError;
+    }
 
     return;
   }
@@ -212,25 +293,37 @@ async function recordPaymentOnce(order, body, amount) {
 
   if (!insertError) return;
 
-  // Jika notifikasi lain memasukkan transaksi yang sama
-  // secara bersamaan, periksa kembali hasilnya.
   if (insertError.code === "23505") {
     const { data: duplicate, error: duplicateError } =
       await supabase
         .from("payments")
-        .select("id,order_id")
+        .select("id,order_id,transaction_status")
         .eq("transaction_id", transactionId)
         .maybeSingle();
 
     if (duplicateError) throw duplicateError;
 
-    if (duplicate && duplicate.order_id === order.id) {
-      return;
+    if (!duplicate || duplicate.order_id !== order.id) {
+      throw new Error("Konflik ID transaksi pembayaran.");
     }
 
-    throw new Error(
-      "Konflik ID transaksi pembayaran."
-    );
+    if (
+      paymentStatusRank(newStatus) >
+      paymentStatusRank(duplicate.transaction_status)
+    ) {
+      const { error: updateError } = await supabase
+        .from("payments")
+        .update({
+          transaction_status: newStatus,
+          payment_type: paymentData.payment_type,
+          gross_amount: amount
+        })
+        .eq("id", duplicate.id);
+
+      if (updateError) throw updateError;
+    }
+
+    return;
   }
 
   throw insertError;
@@ -274,7 +367,7 @@ app.get("/api/store", async (req, res) => {
     });
 
   } catch (error) {
-    fail(res, error, 500);
+    fail(res, error);
   }
 });
 
@@ -287,9 +380,9 @@ app.post("/api/orders", async (req, res) => {
 
   try {
     if (!APP_BASE_URL) {
-      throw new Error(
-        "APP_BASE_URL belum diatur pada konfigurasi server."
-      );
+      return res.status(503).json({
+        error: "Website belum dikonfigurasi untuk checkout."
+      });
     }
 
     await expireOrders();
@@ -415,7 +508,7 @@ app.post("/api/orders", async (req, res) => {
       }
     }
 
-    fail(res, error, 500);
+    fail(res, error);
   }
 });
 
@@ -482,7 +575,7 @@ app.get("/api/orders/:id", async (req, res) => {
     });
 
   } catch (error) {
-    fail(res, error, 500);
+    fail(res, error);
   }
 });
 
@@ -492,13 +585,14 @@ app.get("/api/orders/:id", async (req, res) => {
 
 app.post("/api/midtrans/notification", async (req, res) => {
   try {
-    const body = req.body;
+    const body = req.body || {};
 
     if (
       !body.order_id ||
       !body.status_code ||
       !body.gross_amount ||
-      !body.signature_key
+      !body.signature_key ||
+      !body.transaction_status
     ) {
       return res.status(400).json({
         error: "Data notifikasi tidak lengkap."
@@ -581,8 +675,6 @@ app.post("/api/midtrans/notification", async (req, res) => {
       );
 
     if (isPaid) {
-      // Catat transaksi lebih dulu agar pembayaran tetap
-      // memiliki jejak meskipun pesanan perlu pemeriksaan manual.
       await recordPaymentOnce(order, body, paidAmount);
 
       if (order.payment_status === "paid") {
@@ -611,8 +703,6 @@ app.post("/api/midtrans/notification", async (req, res) => {
         safeDate(body.transaction_time) ||
         Date.now();
 
-      // Jika pembayaran benar-benar terjadi setelah batas
-      // reservasi, jangan otomatis menjual stok.
       if (expiresAt && paidAt > expiresAt) {
         await releaseOrder(order.id, "expired");
 
@@ -637,7 +727,6 @@ app.post("/api/midtrans/notification", async (req, res) => {
 
       if (paidError) throw paidError;
 
-      // Verifikasi ulang hasil RPC.
       const { data: updatedOrder, error: verifyError } =
         await supabase
           .from("orders")
@@ -649,7 +738,7 @@ app.post("/api/midtrans/notification", async (req, res) => {
 
       if (updatedOrder?.payment_status !== "paid") {
         console.error(
-          "Pembayaran belum berhasil mengubah status pesanan:",
+          "Status pembayaran perlu pemeriksaan:",
           order.invoice_number
         );
 
@@ -687,12 +776,13 @@ app.post("/api/midtrans/notification", async (req, res) => {
       await releaseOrder(order.id, "failed");
     }
 
+    // Notifikasi status lain tidak mengubah status pesanan.
     res.json({
       received: true
     });
 
   } catch (error) {
-    fail(res, error, 500);
+    fail(res, error);
   }
 });
 
@@ -729,7 +819,7 @@ app.get("/api/admin/data", adminOnly, async (req, res) => {
     });
 
   } catch (error) {
-    fail(res, error, 500);
+    fail(res, error);
   }
 });
 
@@ -783,9 +873,15 @@ app.put("/api/admin/categories/:id", adminOnly, async (req, res) => {
       .update({ name })
       .eq("id", req.params.id)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
+
+    if (!data) {
+      return res.status(404).json({
+        error: "Kategori tidak ditemukan."
+      });
+    }
 
     res.json(data);
 
@@ -802,14 +898,32 @@ app.delete("/api/admin/categories/:id", adminOnly, async (req, res) => {
       });
     }
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("categories")
       .delete()
-      .eq("id", req.params.id);
+      .eq("id", req.params.id)
+      .select("id")
+      .maybeSingle();
 
-    if (error) throw error;
+    if (error) {
+      if (error.code === "23503") {
+        return res.status(409).json({
+          error: "Kategori masih digunakan oleh produk. Pindahkan produk ke kategori lain terlebih dahulu."
+        });
+      }
 
-    res.json({ success: true });
+      throw error;
+    }
+
+    if (!data) {
+      return res.status(404).json({
+        error: "Kategori tidak ditemukan."
+      });
+    }
+
+    res.json({
+      success: true
+    });
 
   } catch (error) {
     fail(res, error);
@@ -864,6 +978,20 @@ app.post("/api/admin/products", adminOnly, async (req, res) => {
       });
     }
 
+    if (!validImageUrl(image_url)) {
+      return res.status(400).json({
+        error: "URL foto harus berupa alamat HTTP atau HTTPS yang valid."
+      });
+    }
+
+    const finalCategoryId = category_id || null;
+
+    if (!(await categoryExists(finalCategoryId))) {
+      return res.status(400).json({
+        error: "Kategori produk tidak ditemukan."
+      });
+    }
+
     const finalStock =
       productStatus === "sold_out" ? 0 : productStock;
 
@@ -874,7 +1002,7 @@ app.post("/api/admin/products", adminOnly, async (req, res) => {
         description: cleanText(description, 2000),
         price: Number(price),
         image_url: cleanText(image_url, 2000),
-        category_id: category_id || null,
+        category_id: finalCategoryId,
         stock: finalStock,
         status: productStatus
       })
@@ -902,7 +1030,7 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
       });
     }
 
-    const p = req.body;
+    const p = req.body || {};
     const update = {};
 
     const { data: currentProduct, error: currentError } =
@@ -953,11 +1081,25 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
     }
 
     if (p.image_url !== undefined) {
+      if (!validImageUrl(p.image_url)) {
+        return res.status(400).json({
+          error: "URL foto harus berupa alamat HTTP atau HTTPS yang valid."
+        });
+      }
+
       update.image_url = cleanText(p.image_url, 2000);
     }
 
     if (p.category_id !== undefined) {
-      update.category_id = p.category_id || null;
+      const categoryId = p.category_id || null;
+
+      if (!(await categoryExists(categoryId))) {
+        return res.status(400).json({
+          error: "Kategori produk tidak ditemukan."
+        });
+      }
+
+      update.category_id = categoryId;
     }
 
     if (p.stock !== undefined) {
@@ -1000,6 +1142,9 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
 
     update.updated_at = new Date().toISOString();
 
+    // Kondisi status reserved diperiksa lagi saat UPDATE.
+    // Ini melindungi produk jika reservasi terjadi setelah
+    // pemeriksaan awal di atas.
     const { data, error } = await supabase
       .from("products")
       .update(update)
@@ -1017,43 +1162,6 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
     }
 
     res.json(data);
-
-  } catch (error) {
-    fail(res, error);
-  }
-});
-
-// ==============================
-// ADMIN: HAPUS PRODUK
-// ==============================
-
-app.delete("/api/admin/products/:id", adminOnly, async (req, res) => {
-  try {
-    if (!validId(req.params.id)) {
-      return res.status(400).json({
-        error: "ID produk tidak valid."
-      });
-    }
-
-    const { data, error } = await supabase
-      .from("products")
-      .delete()
-      .eq("id", req.params.id)
-      .neq("status", "reserved")
-      .select("id")
-      .maybeSingle();
-
-    if (error) throw error;
-
-    if (!data) {
-      return res.status(409).json({
-        error: "Produk tidak ditemukan atau sedang dipesan."
-      });
-    }
-
-    res.json({
-      success: true
-    });
 
   } catch (error) {
     fail(res, error);
