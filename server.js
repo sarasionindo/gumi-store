@@ -23,6 +23,10 @@ const SUPABASE_SECRET_KEY =
   process.env.SUPABASE_SECRET_KEY ||
   process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+const APP_BASE_URL = (process.env.APP_BASE_URL || "")
+  .trim()
+  .replace(/\/+$/, "");
+
 if (
   !SUPABASE_URL ||
   !SUPABASE_SECRET_KEY ||
@@ -32,6 +36,19 @@ if (
 ) {
   console.error("Environment Variables belum lengkap.");
   process.exit(1);
+}
+
+if (APP_BASE_URL) {
+  try {
+    const url = new URL(APP_BASE_URL);
+
+    if (!["http:", "https:"].includes(url.protocol)) {
+      throw new Error("APP_BASE_URL harus menggunakan HTTP atau HTTPS.");
+    }
+  } catch (error) {
+    console.error("APP_BASE_URL tidak valid:", error.message);
+    process.exit(1);
+  }
 }
 
 const supabase = createClient(
@@ -61,10 +78,7 @@ function fail(res, error, status = 400) {
 }
 
 function adminOnly(req, res, next) {
-  if (
-    !ADMIN_KEY ||
-    req.headers["x-admin-key"] !== ADMIN_KEY
-  ) {
+  if (!ADMIN_KEY || req.headers["x-admin-key"] !== ADMIN_KEY) {
     return res.status(401).json({
       error: "Admin key salah."
     });
@@ -75,13 +89,11 @@ function adminOnly(req, res, next) {
 
 function validPrice(value) {
   const price = Number(value);
-
   return Number.isSafeInteger(price) && price > 0;
 }
 
 function validStock(value) {
   const stock = Number(value);
-
   return Number.isSafeInteger(stock) && stock >= 0;
 }
 
@@ -91,7 +103,6 @@ function cleanText(value, maxLength = 500) {
 
 function validPhone(value) {
   const phone = String(value || "").replace(/[\s-]/g, "");
-
   return /^\+?[0-9]{8,16}$/.test(phone);
 }
 
@@ -99,6 +110,13 @@ function validId(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
     String(value || "")
   );
+}
+
+function safeDate(value) {
+  if (!value) return null;
+
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : null;
 }
 
 // ==============================
@@ -115,7 +133,6 @@ async function expireOrders() {
   }
 }
 
-// Pembatalan dan pelepasan reservasi secara atomik
 async function releaseOrder(orderId, paymentStatus) {
   const allowedStatuses = [
     "failed",
@@ -138,6 +155,85 @@ async function releaseOrder(orderId, paymentStatus) {
   if (error) throw error;
 
   return data;
+}
+
+// ==============================
+// PENCATATAN PEMBAYARAN
+// ==============================
+
+async function recordPaymentOnce(order, body, amount) {
+  const transactionId = cleanText(body.transaction_id, 200);
+
+  if (!transactionId) {
+    throw new Error("ID transaksi Midtrans tidak tersedia.");
+  }
+
+  const paymentData = {
+    order_id: order.id,
+    provider: "midtrans",
+    transaction_id: transactionId,
+    transaction_status: body.transaction_status,
+    payment_type: body.payment_type || null,
+    gross_amount: amount
+  };
+
+  const { data: existing, error: checkError } = await supabase
+    .from("payments")
+    .select("id,order_id")
+    .eq("transaction_id", transactionId)
+    .maybeSingle();
+
+  if (checkError) throw checkError;
+
+  if (existing) {
+    if (existing.order_id !== order.id) {
+      throw new Error(
+        "ID transaksi sudah digunakan pada pesanan lain."
+      );
+    }
+
+    const { error: updateError } = await supabase
+      .from("payments")
+      .update({
+        transaction_status: paymentData.transaction_status,
+        payment_type: paymentData.payment_type,
+        gross_amount: paymentData.gross_amount
+      })
+      .eq("id", existing.id);
+
+    if (updateError) throw updateError;
+
+    return;
+  }
+
+  const { error: insertError } = await supabase
+    .from("payments")
+    .insert(paymentData);
+
+  if (!insertError) return;
+
+  // Jika notifikasi lain memasukkan transaksi yang sama
+  // secara bersamaan, periksa kembali hasilnya.
+  if (insertError.code === "23505") {
+    const { data: duplicate, error: duplicateError } =
+      await supabase
+        .from("payments")
+        .select("id,order_id")
+        .eq("transaction_id", transactionId)
+        .maybeSingle();
+
+    if (duplicateError) throw duplicateError;
+
+    if (duplicate && duplicate.order_id === order.id) {
+      return;
+    }
+
+    throw new Error(
+      "Konflik ID transaksi pembayaran."
+    );
+  }
+
+  throw insertError;
 }
 
 // ==============================
@@ -176,19 +272,26 @@ app.get("/api/store", async (req, res) => {
       categories: categories || [],
       products: mappedProducts
     });
+
   } catch (error) {
     fail(res, error, 500);
   }
 });
 
 // ==============================
-// CHECKOUT DAN PEMBUATAN PESANAN
+// CHECKOUT
 // ==============================
 
 app.post("/api/orders", async (req, res) => {
   let reservedOrder = null;
 
   try {
+    if (!APP_BASE_URL) {
+      throw new Error(
+        "APP_BASE_URL belum diatur pada konfigurasi server."
+      );
+    }
+
     await expireOrders();
 
     const buyerName = cleanText(req.body.buyer_name, 100);
@@ -236,12 +339,13 @@ app.post("/api/orders", async (req, res) => {
     const invoice = reservedOrder.invoice_number;
     const amount = Number(reservedOrder.total_amount);
 
-    if (!orderId || !invoice) {
-      throw new Error("Data pesanan tidak lengkap.");
-    }
-
-    if (!Number.isSafeInteger(amount) || amount <= 0) {
-      throw new Error("Nominal pesanan tidak valid.");
+    if (
+      !validId(orderId) ||
+      !invoice ||
+      !Number.isSafeInteger(amount) ||
+      amount <= 0
+    ) {
+      throw new Error("Data pesanan tidak valid.");
     }
 
     const { error: updateError } = await supabase
@@ -252,6 +356,9 @@ app.post("/api/orders", async (req, res) => {
       .eq("id", orderId);
 
     if (updateError) throw updateError;
+
+    const finishUrl =
+      `${APP_BASE_URL}/invoice.html?order=${encodeURIComponent(orderId)}`;
 
     const transaction = await snap.createTransaction({
       transaction_details: {
@@ -267,6 +374,10 @@ app.post("/api/orders", async (req, res) => {
         }
       },
 
+      callbacks: {
+        finish: finishUrl
+      },
+
       expiry: {
         unit: "minutes",
         duration: 15
@@ -274,7 +385,9 @@ app.post("/api/orders", async (req, res) => {
     });
 
     if (!transaction.redirect_url || !transaction.token) {
-      throw new Error("Midtrans tidak memberikan tautan pembayaran.");
+      throw new Error(
+        "Midtrans tidak memberikan tautan pembayaran."
+      );
     }
 
     res.json({
@@ -302,7 +415,7 @@ app.post("/api/orders", async (req, res) => {
       }
     }
 
-    fail(res, error);
+    fail(res, error, 500);
   }
 });
 
@@ -320,7 +433,7 @@ app.get("/api/orders/:id", async (req, res) => {
       });
     }
 
-    const { data, error } = await supabase
+    const { data: order, error } = await supabase
       .from("orders")
       .select("*")
       .eq("id", req.params.id)
@@ -328,24 +441,44 @@ app.get("/api/orders/:id", async (req, res) => {
 
     if (error) throw error;
 
-    if (!data) {
+    if (!order) {
       return res.status(404).json({
         error: "Invoice tidak ditemukan."
       });
     }
 
+    const { data: items, error: itemsError } =
+      await supabase
+        .from("order_items")
+        .select(
+          "id,product_id,product_name,price,quantity,subtotal"
+        )
+        .eq("order_id", order.id);
+
+    if (itemsError) throw itemsError;
+
+    res.set("Cache-Control", "no-store");
+
     res.json({
-      id: data.id,
-      invoice_number: data.invoice_number,
-      customer_name: data.customer_name,
-      customer_phone: data.customer_phone,
-      shipping_address: data.shipping_address,
-      total_amount: Number(data.total_amount),
-      payment_status: data.payment_status,
-      order_status: data.order_status,
-      expires_at: data.expires_at
-        ? new Date(data.expires_at).getTime()
-        : null
+      id: order.id,
+      invoice_number: order.invoice_number,
+      customer_name: order.customer_name,
+      customer_phone: order.customer_phone,
+      shipping_address: order.shipping_address,
+      total_amount: Number(order.total_amount),
+      payment_status: order.payment_status,
+      order_status: order.order_status,
+      expires_at: order.expires_at
+        ? new Date(order.expires_at).getTime()
+        : null,
+      items: (items || []).map(item => ({
+        id: item.id,
+        product_id: item.product_id,
+        product_name: item.product_name,
+        price: Number(item.price),
+        quantity: item.quantity,
+        subtotal: Number(item.subtotal)
+      }))
     });
 
   } catch (error) {
@@ -354,7 +487,7 @@ app.get("/api/orders/:id", async (req, res) => {
 });
 
 // ==============================
-// NOTIFIKASI PEMBAYARAN MIDTRANS
+// WEBHOOK MIDTRANS
 // ==============================
 
 app.post("/api/midtrans/notification", async (req, res) => {
@@ -388,7 +521,6 @@ app.post("/api/midtrans/notification", async (req, res) => {
 
     if (
       !/^[a-f0-9]{128}$/i.test(received) ||
-      received.length !== expected.length ||
       !crypto.timingSafeEqual(
         Buffer.from(received, "hex"),
         Buffer.from(expected, "hex")
@@ -396,6 +528,12 @@ app.post("/api/midtrans/notification", async (req, res) => {
     ) {
       return res.status(403).json({
         error: "Signature tidak valid."
+      });
+    }
+
+    if (String(body.status_code) !== "200") {
+      return res.status(400).json({
+        error: "Kode respons pembayaran tidak valid."
       });
     }
 
@@ -443,6 +581,10 @@ app.post("/api/midtrans/notification", async (req, res) => {
       );
 
     if (isPaid) {
+      // Catat transaksi lebih dulu agar pembayaran tetap
+      // memiliki jejak meskipun pesanan perlu pemeriksaan manual.
+      await recordPaymentOnce(order, body, paidAmount);
+
       if (order.payment_status === "paid") {
         return res.json({
           received: true,
@@ -452,7 +594,30 @@ app.post("/api/midtrans/notification", async (req, res) => {
 
       if (order.payment_status !== "pending") {
         console.error(
-          "Pembayaran diterima untuk pesanan non-pending:",
+          "Pembayaran masuk untuk pesanan non-pending:",
+          order.invoice_number
+        );
+
+        return res.json({
+          received: true,
+          review_required: true
+        });
+      }
+
+      const expiresAt = safeDate(order.expires_at);
+
+      const paidAt =
+        safeDate(body.settlement_time) ||
+        safeDate(body.transaction_time) ||
+        Date.now();
+
+      // Jika pembayaran benar-benar terjadi setelah batas
+      // reservasi, jangan otomatis menjual stok.
+      if (expiresAt && paidAt > expiresAt) {
+        await releaseOrder(order.id, "expired");
+
+        console.error(
+          "Pembayaran terlambat, perlu pemeriksaan manual:",
           order.invoice_number
         );
 
@@ -472,35 +637,35 @@ app.post("/api/midtrans/notification", async (req, res) => {
 
       if (paidError) throw paidError;
 
-      const transactionId = body.transaction_id || null;
+      // Verifikasi ulang hasil RPC.
+      const { data: updatedOrder, error: verifyError } =
+        await supabase
+          .from("orders")
+          .select("payment_status,order_status")
+          .eq("id", order.id)
+          .maybeSingle();
 
-      if (transactionId) {
-        const { data: existingPayment, error: checkError } =
-          await supabase
-            .from("payments")
-            .select("id")
-            .eq("transaction_id", transactionId)
-            .maybeSingle();
+      if (verifyError) throw verifyError;
 
-        if (checkError) throw checkError;
+      if (updatedOrder?.payment_status !== "paid") {
+        console.error(
+          "Pembayaran belum berhasil mengubah status pesanan:",
+          order.invoice_number
+        );
 
-        if (!existingPayment) {
-          const { error: paymentError } = await supabase
-            .from("payments")
-            .insert({
-              order_id: order.id,
-              provider: "midtrans",
-              transaction_id: transactionId,
-              transaction_status: transactionStatus,
-              payment_type: body.payment_type || null,
-              gross_amount: paidAmount
-            });
-
-          if (paymentError) throw paymentError;
-        }
+        return res.json({
+          received: true,
+          review_required: true
+        });
       }
 
-    } else if (
+      return res.json({
+        received: true,
+        paid: true
+      });
+    }
+
+    if (
       ["expire", "cancel", "deny"].includes(transactionStatus)
     ) {
       const statusMap = {
@@ -513,6 +678,13 @@ app.post("/api/midtrans/notification", async (req, res) => {
         order.id,
         statusMap[transactionStatus]
       );
+    }
+
+    if (
+      transactionStatus === "capture" &&
+      fraudStatus === "deny"
+    ) {
+      await releaseOrder(order.id, "failed");
     }
 
     res.json({
@@ -592,6 +764,12 @@ app.post("/api/admin/categories", adminOnly, async (req, res) => {
 
 app.put("/api/admin/categories/:id", adminOnly, async (req, res) => {
   try {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        error: "ID kategori tidak valid."
+      });
+    }
+
     const name = cleanText(req.body.name, 80);
 
     if (!name) {
@@ -618,6 +796,12 @@ app.put("/api/admin/categories/:id", adminOnly, async (req, res) => {
 
 app.delete("/api/admin/categories/:id", adminOnly, async (req, res) => {
   try {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        error: "ID kategori tidak valid."
+      });
+    }
+
     const { error } = await supabase
       .from("categories")
       .delete()
@@ -738,7 +922,7 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
 
     if (currentProduct.status === "reserved") {
       return res.status(409).json({
-        error: "Produk sedang dipesan pembeli. Tunggu sampai pesanan selesai atau kedaluwarsa sebelum mengedit."
+        error: "Produk sedang dipesan. Tunggu sampai pesanan selesai atau kedaluwarsa."
       });
     }
 
