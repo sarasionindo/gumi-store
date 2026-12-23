@@ -9,158 +9,62 @@
 
 <style>
 *{box-sizing:border-box}
-
-body{
-  margin:0;
-  background:#fff7fa;
-  color:#553744;
-  font:15px system-ui,sans-serif;
-}
-
-header{
-  background:linear-gradient(135deg,#ffe3ed,#fff0f5);
-  padding:25px 15px;
-  text-align:center;
-  border-bottom:1px solid #f5d4e1;
-}
-
+body{margin:0;background:#fff7fa;color:#553744;font:15px system-ui,sans-serif}
+header{background:linear-gradient(135deg,#ffe3ed,#fff0f5);padding:25px 15px;text-align:center;border-bottom:1px solid #f5d4e1}
 h1{margin:0;color:#b84e78;letter-spacing:2px}
 header p{margin:6px 0 0;color:#987080}
-
 main{max-width:900px;margin:auto;padding:18px}
-
-.card{
-  background:white;
-  border:1px solid #f2dce4;
-  border-radius:17px;
-  padding:18px;
-  margin:15px 0;
-  box-shadow:0 4px 15px #e9cbd622;
-}
-
+.card{background:white;border:1px solid #f2dce4;border-radius:17px;padding:18px;margin:15px 0;box-shadow:0 4px 15px #e9cbd622}
 h2{color:#b84e78;margin:0 0 15px;font-size:19px}
-
-input,textarea,select{
-  width:100%;
-  padding:12px;
-  border:1px solid #e8cbd6;
-  border-radius:10px;
-  margin:6px 0 13px;
-  font:inherit;
-  background:white;
-  color:#553744;
-}
-
+input,textarea,select{width:100%;padding:12px;border:1px solid #e8cbd6;border-radius:10px;margin:6px 0 13px;font:inherit;background:white;color:#553744}
 textarea{resize:vertical}
-
 label{font-size:13px;font-weight:700}
-
-button{
-  border:0;
-  border-radius:20px;
-  padding:11px 16px;
-  background:#b84e78;
-  color:white;
-  font-weight:700;
-  cursor:pointer;
-  margin:4px;
-}
-
+button{border:0;border-radius:20px;padding:11px 16px;background:#b84e78;color:white;font-weight:700;cursor:pointer;margin:4px}
 button.secondary{background:#f5d7e2;color:#713d52}
 button.danger{background:#555}
 button:disabled{opacity:.5;cursor:not-allowed}
-
-.item{
-  border:1px solid #f2dce4;
-  border-radius:13px;
-  padding:13px;
-  margin:10px 0;
-  display:flex;
-  justify-content:space-between;
-  gap:12px;
-  align-items:center;
-  flex-wrap:wrap;
-}
-
+.item{border:1px solid #f2dce4;border-radius:13px;padding:13px;margin:10px 0;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
 .item-info{flex:1;min-width:160px}
 .item small{display:block;color:#987f89;margin-top:5px;overflow-wrap:anywhere}
-
 .actions{display:flex;flex-wrap:wrap;gap:4px}
 .actions button{margin:2px}
-
-.status{
-  display:inline-block;
-  padding:5px 10px;
-  border-radius:20px;
-  background:#fce4ed;
-  color:#a5446d;
-  font-size:11px;
-  font-weight:800;
-  margin-top:7px;
-}
-
+.status{display:inline-block;padding:5px 10px;border-radius:20px;background:#fce4ed;color:#a5446d;font-size:11px;font-weight:800;margin-top:7px}
 .status.sold{background:#eee;color:#555}
 .status.reserved{background:#fff0c9;color:#86621b}
-.status.hidden{background:#e9e5f5;color:#67518c}
-
+.status.hidden-status{background:#e9e5f5;color:#67518c}
 .hidden{display:none!important}
 .muted{color:#987f89;font-size:12px}
 #message{color:#b84e78;font-weight:700}
-
-dialog{
-  border:0;
-  border-radius:18px;
-  width:calc(100% - 24px);
-  max-width:500px;
-  padding:20px;
-  color:#553744;
-  box-shadow:0 15px 50px #6b304333;
-  max-height:90vh;
-  overflow:auto;
-}
-
+dialog{border:0;border-radius:18px;width:calc(100% - 24px);max-width:500px;padding:20px;color:#553744;box-shadow:0 15px 50px #6b304333;max-height:90vh;overflow:auto}
 dialog::backdrop{background:#351b2b88}
-
-.dialog-actions{
-  display:flex;
-  justify-content:flex-end;
-  flex-wrap:wrap;
-  gap:5px;
-}
-
+.dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:5px}
 .empty{text-align:center;padding:20px;color:#987f89}
-
 @media(max-width:520px){
-  main{padding:10px}
-  .card{padding:14px}
-  .item{align-items:flex-start}
-  .actions{width:100%}
-  .actions button{flex:1}
+ main{padding:10px}
+ .card{padding:14px}
+ .item{align-items:flex-start}
+ .actions{width:100%}
+ .actions button{flex:1}
 }
 </style>
 </head>
 
 <body>
-
 <header>
   <h1>GUMI STORE</h1>
   <p>Admin Dashboard ♡</p>
 </header>
 
 <main>
-
 <div class="card" id="loginCard">
   <h2>Login Admin</h2>
   <label>Admin Key</label>
-  <input id="adminKey" type="password"
-    placeholder="Masukkan admin key"
-    autocomplete="current-password">
+  <input id="adminKey" type="password" placeholder="Masukkan admin key" autocomplete="current-password">
   <button id="loginButton">Masuk</button>
   <p id="message"></p>
 </div>
 
 <div id="dashboard" class="hidden">
-
   <div class="card">
     <h2>Tambah Kategori</h2>
     <label>Nama kategori</label>
@@ -179,12 +83,10 @@ dialog::backdrop{background:#351b2b88}
     <select id="productCategory"></select>
 
     <label>Deskripsi</label>
-    <textarea id="productDescription" rows="3"
-      placeholder="Deskripsi produk"></textarea>
+    <textarea id="productDescription" rows="3" placeholder="Deskripsi produk"></textarea>
 
     <label>Harga (Rp)</label>
-    <input id="productPrice" type="number" min="1" step="1"
-      placeholder="Contoh: 50000">
+    <input id="productPrice" type="number" min="1" step="1" placeholder="Contoh: 50000">
 
     <label>Stok</label>
     <input id="productStock" type="number" min="0" step="1" value="1">
@@ -212,46 +114,45 @@ dialog::backdrop{background:#351b2b88}
     <button class="secondary" id="refreshButton">↻ Refresh dashboard</button>
     <button class="danger" id="logoutButton">Keluar admin</button>
   </div>
-
 </div>
 </main>
 
 <dialog id="editDialog">
-  <form id="editForm">
-    <h2>Edit Produk ♡</h2>
-    <input type="hidden" id="editId">
+<form id="editForm">
+  <h2>Edit Produk ♡</h2>
+  <input type="hidden" id="editId">
 
-    <label>Nama produk</label>
-    <input id="editName" maxlength="150" required>
+  <label>Nama produk</label>
+  <input id="editName" maxlength="150" required>
 
-    <label>Kategori</label>
-    <select id="editCategory"></select>
+  <label>Kategori</label>
+  <select id="editCategory"></select>
 
-    <label>Deskripsi</label>
-    <textarea id="editDescription" rows="3"></textarea>
+  <label>Deskripsi</label>
+  <textarea id="editDescription" rows="3"></textarea>
 
-    <label>Harga (Rp)</label>
-    <input id="editPrice" type="number" min="1" step="1" required>
+  <label>Harga (Rp)</label>
+  <input id="editPrice" type="number" min="1" step="1" required>
 
-    <label>Stok</label>
-    <input id="editStock" type="number" min="0" step="1" required>
+  <label>Stok</label>
+  <input id="editStock" type="number" min="0" step="1" required>
 
-    <label>URL Foto Produk</label>
-    <input id="editImage" type="url">
+  <label>URL Foto Produk</label>
+  <input id="editImage" type="url">
 
-    <label>Status</label>
-    <select id="editStatus">
-      <option value="available">Tersedia</option>
-      <option value="sold_out">SOLD OUT</option>
-      <option value="hidden">Disembunyikan</option>
-    </select>
+  <label>Status</label>
+  <select id="editStatus">
+    <option value="available">Tersedia</option>
+    <option value="sold_out">SOLD OUT</option>
+    <option value="hidden">Disembunyikan</option>
+  </select>
 
-    <div class="dialog-actions">
-      <button type="button" class="secondary" id="cancelEdit">Batal</button>
-      <button type="submit" id="saveEdit">Simpan perubahan</button>
-    </div>
-    <p id="editMessage" class="muted"></p>
-  </form>
+  <div class="dialog-actions">
+    <button type="button" class="secondary" id="cancelEdit">Batal</button>
+    <button type="submit" id="saveEdit">Simpan perubahan</button>
+  </div>
+  <p id="editMessage" class="muted"></p>
+</form>
 </dialog>
 
 <script>
@@ -259,6 +160,7 @@ let key = "";
 let categoriesData = [];
 let productsData = [];
 let busy = false;
+let editBusy = false;
 
 const $ = selector => document.querySelector(selector);
 
@@ -275,13 +177,23 @@ const rupiah = value =>
     maximumFractionDigits:0
   }).format(Number(value)||0);
 
+function validImageUrl(value){
+  if(!value)return true;
+  try{
+    const url=new URL(value);
+    return ["http:","https:"].includes(url.protocol)&&!url.username&&!url.password;
+  }catch{
+    return false;
+  }
+}
+
 async function api(url,method="GET",body=null){
   const options={
     method,
     headers:{"x-admin-key":key}
   };
 
-  if(body !== null){
+  if(body!==null){
     options.headers["Content-Type"]="application/json";
     options.body=JSON.stringify(body);
   }
@@ -291,7 +203,7 @@ async function api(url,method="GET",body=null){
 
   try{
     result=await response.json();
-  }catch(error){
+  }catch{
     throw Error("Server memberikan respons tidak valid.");
   }
 
@@ -300,6 +212,18 @@ async function api(url,method="GET",body=null){
   }
 
   return result;
+}
+
+function setButtonLoading(button,loading,text){
+  if(loading){
+    button.dataset.originalText=button.textContent;
+    button.disabled=true;
+    button.textContent=text||"Memproses...";
+  }else{
+    button.disabled=false;
+    button.textContent=button.dataset.originalText||button.textContent;
+    delete button.dataset.originalText;
+  }
 }
 
 // LOGIN
@@ -315,7 +239,8 @@ async function login(){
   }
 
   busy=true;
-  $("#loginButton").disabled=true;
+  setButtonLoading($("#loginButton"),true,"Memeriksa...");
+
   $("#message").textContent="Memeriksa akses admin...";
 
   try{
@@ -328,7 +253,7 @@ async function login(){
     $("#message").textContent=error.message;
   }finally{
     busy=false;
-    $("#loginButton").disabled=false;
+    setButtonLoading($("#loginButton"),false);
   }
 }
 
@@ -336,13 +261,13 @@ function logout(){
   key="";
   categoriesData=[];
   productsData=[];
-
   $("#adminKey").value="";
   $("#message").textContent="";
   $("#dashboard").classList.add("hidden");
   $("#loginCard").classList.remove("hidden");
   $("#productList").innerHTML="";
   $("#categoryList").innerHTML="";
+  $("#editDialog").close();
 }
 
 // DASHBOARD
@@ -360,8 +285,7 @@ async function loadDashboard(){
 function categoryOptions(selected=""){
   return '<option value="">Tanpa kategori</option>'+
     categoriesData.map(c=>`
-      <option value="${esc(c.id)}"
-        ${String(c.id)===String(selected)?"selected":""}>
+      <option value="${esc(c.id)}" ${String(c.id)===String(selected)?"selected":""}>
         ${esc(c.name)}
       </option>
     `).join("");
@@ -372,17 +296,13 @@ function renderCategories(){
 
   $("#categoryList").innerHTML=categoriesData.map(c=>`
     <div class="item">
-      <div class="item-info">
-        <b>${esc(c.name)}</b>
-      </div>
-      <button class="danger" data-delete-category="${esc(c.id)}">
-        Hapus kategori
-      </button>
+      <div class="item-info"><b>${esc(c.name)}</b></div>
+      <button class="danger" data-delete-category="${esc(c.id)}">Hapus kategori</button>
     </div>
   `).join("")||'<p class="empty">Belum ada kategori.</p>';
 
   document.querySelectorAll("[data-delete-category]").forEach(button=>{
-    button.onclick=()=>deleteCategory(button.dataset.deleteCategory);
+    button.onclick=()=>deleteCategory(button.dataset.deleteCategory,button);
   });
 }
 
@@ -406,31 +326,21 @@ function renderProducts(){
     let statusClass="";
     if(["sold","sold_out"].includes(p.status))statusClass="sold";
     if(reserved)statusClass="reserved";
-    if(p.status==="hidden")statusClass="hidden";
+    if(p.status==="hidden")statusClass="hidden-status";
 
     return `
       <div class="item">
         <div class="item-info">
           <b>${esc(p.name)}</b>
-          <small>
-            ${esc(category)} · ${rupiah(p.price)} · Stok: ${Number(p.stock)}
-          </small>
-          <span class="status ${statusClass}">
-            ${esc(statusLabel(p.status))}
-          </span>
+          <small>${esc(category)} · ${rupiah(p.price)} · Stok: ${Number(p.stock)}</small>
+          <span class="status ${statusClass}">${esc(statusLabel(p.status))}</span>
         </div>
-
         <div class="actions">
-          <button class="secondary" data-edit="${esc(p.id)}"
-            ${reserved?"disabled":""}>Edit</button>
-
+          <button class="secondary" data-edit="${esc(p.id)}" ${reserved?"disabled":""}>Edit</button>
           ${p.status!=="hidden"?`
-            <button class="danger" data-hide="${esc(p.id)}"
-              ${reserved?"disabled":""}>Sembunyikan</button>
+            <button class="danger" data-hide="${esc(p.id)}" ${reserved?"disabled":""}>Sembunyikan</button>
           `:`
-            <button class="secondary" data-edit="${esc(p.id)}">
-              Tampilkan
-            </button>
+            <button class="secondary" data-edit="${esc(p.id)}">Tampilkan</button>
           `}
         </div>
       </div>
@@ -442,16 +352,20 @@ function renderProducts(){
   });
 
   document.querySelectorAll("[data-hide]").forEach(button=>{
-    button.onclick=()=>hideProduct(button.dataset.hide);
+    button.onclick=()=>hideProduct(button.dataset.hide,button);
   });
 }
 
 // KATEGORI
 
 async function addCategory(){
-  const name=$("#catName").value.trim();
+  if(busy)return;
 
+  const name=$("#catName").value.trim();
   if(!name)return alert("Isi nama kategori dulu.");
+
+  busy=true;
+  setButtonLoading($("#addCategoryButton"),true,"Menyimpan...");
 
   try{
     await api("/api/admin/categories","POST",{name});
@@ -460,16 +374,20 @@ async function addCategory(){
     alert("Kategori berhasil ditambahkan ♡");
   }catch(error){
     alert(error.message);
+  }finally{
+    busy=false;
+    setButtonLoading($("#addCategoryButton"),false);
   }
 }
 
-async function deleteCategory(id){
+async function deleteCategory(id,button){
   const category=categoriesData.find(c=>c.id===id);
   if(!category)return;
 
-  if(!confirm(
-    `Yakin menghapus kategori "${category.name}"? Produk yang masih memakai kategori ini bisa membuat penghapusan gagal.`
-  ))return;
+  if(!confirm(`Yakin menghapus kategori "${category.name}"? Produk yang masih memakai kategori ini bisa membuat penghapusan gagal.`))return;
+
+  if(button.disabled)return;
+  setButtonLoading(button,true,"Menghapus...");
 
   try{
     await api("/api/admin/categories/"+encodeURIComponent(id),"DELETE");
@@ -477,12 +395,16 @@ async function deleteCategory(id){
     alert("Kategori berhasil dihapus.");
   }catch(error){
     alert(error.message);
+    button.disabled=false;
+    button.textContent="Hapus kategori";
   }
 }
 
 // TAMBAH PRODUK
 
 async function addProduct(){
+  if(busy)return;
+
   const body={
     name:$("#productName").value.trim(),
     category_id:$("#productCategory").value||null,
@@ -500,6 +422,11 @@ async function addProduct(){
     return alert("Stok harus angka bulat minimal 0.");
   if(body.status==="available"&&body.stock<1)
     return alert("Produk tersedia harus memiliki stok minimal 1.");
+  if(!validImageUrl(body.image_url))
+    return alert("URL foto harus menggunakan HTTP atau HTTPS yang valid.");
+
+  busy=true;
+  setButtonLoading($("#addProductButton"),true,"Menyimpan...");
 
   try{
     await api("/api/admin/products","POST",body);
@@ -516,6 +443,9 @@ async function addProduct(){
     alert("Produk berhasil ditambahkan ♡");
   }catch(error){
     alert(error.message);
+  }finally{
+    busy=false;
+    setButtonLoading($("#addProductButton"),false);
   }
 }
 
@@ -525,8 +455,7 @@ function openEdit(id){
   const p=productsData.find(item=>item.id===id);
 
   if(!p)return alert("Produk tidak ditemukan.");
-  if(p.status==="reserved")
-    return alert("Produk sedang dipesan dan belum bisa diedit.");
+  if(p.status==="reserved")return alert("Produk sedang dipesan dan belum bisa diedit.");
 
   $("#editId").value=p.id;
   $("#editName").value=p.name||"";
@@ -535,17 +464,14 @@ function openEdit(id){
   $("#editPrice").value=p.price;
   $("#editStock").value=p.stock;
   $("#editImage").value=p.image_url||"";
-
-  $("#editStatus").value=
-    ["available","sold_out","hidden"].includes(p.status)
-      ?p.status:"sold_out";
-
+  $("#editStatus").value=["available","sold_out","hidden"].includes(p.status)?p.status:"sold_out";
   $("#editMessage").textContent="";
   $("#editDialog").showModal();
 }
 
 async function saveEdit(event){
   event.preventDefault();
+  if(editBusy)return;
 
   const id=$("#editId").value;
 
@@ -566,8 +492,11 @@ async function saveEdit(event){
     return alert("Stok tidak valid.");
   if(body.status==="available"&&body.stock<1)
     return alert("Produk tersedia harus memiliki stok minimal 1.");
+  if(!validImageUrl(body.image_url))
+    return alert("URL foto harus menggunakan HTTP atau HTTPS yang valid.");
 
-  $("#saveEdit").disabled=true;
+  editBusy=true;
+  setButtonLoading($("#saveEdit"),true,"Menyimpan...");
   $("#editMessage").textContent="Menyimpan perubahan...";
 
   try{
@@ -578,13 +507,14 @@ async function saveEdit(event){
   }catch(error){
     $("#editMessage").textContent=error.message;
   }finally{
-    $("#saveEdit").disabled=false;
+    editBusy=false;
+    setButtonLoading($("#saveEdit"),false);
   }
 }
 
 // SEMBUNYIKAN PRODUK
 
-async function hideProduct(id){
+async function hideProduct(id,button){
   const p=productsData.find(item=>item.id===id);
   if(!p)return;
 
@@ -592,19 +522,38 @@ async function hideProduct(id){
     return alert("Produk sedang dipesan dan belum bisa disembunyikan.");
   }
 
-  if(!confirm(
-    `Sembunyikan "${p.name}" dari katalog toko? Riwayat transaksi tetap dipertahankan.`
-  ))return;
+  if(!confirm(`Sembunyikan "${p.name}" dari katalog toko? Riwayat transaksi tetap dipertahankan.`))return;
+
+  if(button.disabled)return;
+  setButtonLoading(button,true,"Memproses...");
 
   try{
-    await api("/api/admin/products/"+encodeURIComponent(id),"PATCH",{
-      status:"hidden"
-    });
-
+    await api("/api/admin/products/"+encodeURIComponent(id),"PATCH",{status:"hidden"});
     await loadDashboard();
     alert("Produk berhasil disembunyikan. Riwayat transaksi tetap aman ♡");
   }catch(error){
     alert(error.message);
+    button.disabled=false;
+    button.textContent="Sembunyikan";
+  }
+}
+
+// REFRESH
+
+async function refreshDashboard(){
+  if(busy)return;
+
+  busy=true;
+  setButtonLoading($("#refreshButton"),true,"Memuat...");
+
+  try{
+    await loadDashboard();
+    alert("Dashboard berhasil diperbarui.");
+  }catch(error){
+    alert(error.message);
+  }finally{
+    busy=false;
+    setButtonLoading($("#refreshButton"),false);
   }
 }
 
@@ -614,24 +563,13 @@ $("#loginButton").addEventListener("click",login);
 $("#adminKey").addEventListener("keydown",event=>{
   if(event.key==="Enter")login();
 });
-
 $("#addCategoryButton").addEventListener("click",addCategory);
 $("#addProductButton").addEventListener("click",addProduct);
-$("#refreshButton").addEventListener("click",async()=>{
-  try{
-    await loadDashboard();
-    alert("Dashboard berhasil diperbarui.");
-  }catch(error){
-    alert(error.message);
-  }
-});
-
+$("#refreshButton").addEventListener("click",refreshDashboard);
 $("#logoutButton").addEventListener("click",logout);
 $("#editForm").addEventListener("submit",saveEdit);
-$("#cancelEdit").addEventListener("click",()=>{
-  $("#editDialog").close();
-});
-</script>
+$("#cancelEdit").addEventListener("click",()=>$("#editDialog").close());
 
+</script>
 </body>
 </html>
