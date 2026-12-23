@@ -8,83 +8,154 @@ const { createClient } = require("@supabase/supabase-js");
 const midtransClient = require("midtrans-client");
 
 const app = express();
-app.use(express.json());
+
+app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 3000;
+
 const ADMIN_KEY = process.env.ADMIN_KEY;
 const MIDTRANS_SERVER_KEY = process.env.MIDTRANS_SERVER_KEY;
+const MIDTRANS_CLIENT_KEY = process.env.MIDTRANS_CLIENT_KEY;
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SECRET_KEY =
+  process.env.SUPABASE_SECRET_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+// Pastikan konfigurasi tersedia
+if (
+  !SUPABASE_URL ||
+  !SUPABASE_SECRET_KEY ||
+  !ADMIN_KEY ||
+  !MIDTRANS_SERVER_KEY ||
+  !MIDTRANS_CLIENT_KEY
+) {
+  console.error("Environment Variables belum lengkap.");
+  process.exit(1);
+}
 
 const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  SUPABASE_URL,
+  SUPABASE_SECRET_KEY
 );
 
 const snap = new midtransClient.Snap({
   isProduction: process.env.MIDTRANS_IS_PRODUCTION === "true",
   serverKey: MIDTRANS_SERVER_KEY,
-  clientKey: process.env.MIDTRANS_CLIENT_KEY
+  clientKey: MIDTRANS_CLIENT_KEY
 });
 
-function rupiahNumber(value) {
-  return Number(value);
-}
-
-function adminOnly(req, res, next) {
-  if (!ADMIN_KEY || req.headers["x-admin-key"] !== ADMIN_KEY) {
-    return res.status(401).json({ error: "Admin key salah." });
-  }
-  next();
-}
+// ==============================
+// UTILITAS
+// ==============================
 
 function fail(res, error, status = 400) {
   console.error(error);
+
   return res.status(status).json({
     error: error.message || "Terjadi kesalahan."
   });
 }
 
-async function expireOrders() {
-  const { error } = await supabase.rpc("expire_pending_orders");
-  if (error) console.error("Expire error:", error.message);
+function adminOnly(req, res, next) {
+  if (
+    !ADMIN_KEY ||
+    req.headers["x-admin-key"] !== ADMIN_KEY
+  ) {
+    return res.status(401).json({
+      error: "Admin key salah."
+    });
+  }
+
+  next();
 }
 
+function validPrice(value) {
+  const price = Number(value);
+
+  return Number.isSafeInteger(price) && price > 0;
+}
+
+function validStock(value) {
+  const stock = Number(value);
+
+  return Number.isSafeInteger(stock) && stock >= 0;
+}
+
+// ==============================
+// KEDALUWARSA PESANAN
+// ==============================
+
+async function expireOrders() {
+  const { error } = await supabase.rpc(
+    "expire_pending_orders"
+  );
+
+  if (error) {
+    console.error("Expire order error:", error.message);
+  }
+}
+
+// Membatalkan pesanan dan melepas reservasi produk
 async function releaseOrder(orderId, paymentStatus) {
+  const allowedStatuses = [
+    "failed",
+    "expired",
+    "cancelled"
+  ];
+
+  if (!allowedStatuses.includes(paymentStatus)) {
+    throw new Error("Status pembatalan tidak valid.");
+  }
+
   const { data: order, error } = await supabase
     .from("orders")
     .select("id,payment_status")
     .eq("id", orderId)
     .maybeSingle();
 
-  if (error || !order || order.payment_status !== "pending") return;
+  if (error) throw error;
+  if (!order || order.payment_status !== "pending") return;
 
-  const { error: updateError } = await supabase
-    .from("orders")
-    .update({
-      payment_status: paymentStatus,
-      order_status: "cancelled",
-      updated_at: new Date().toISOString()
-    })
-    .eq("id", orderId)
-    .eq("payment_status", "pending");
+  const { data: updatedOrder, error: updateError } =
+    await supabase
+      .from("orders")
+      .update({
+        payment_status: paymentStatus,
+        order_status: "cancelled",
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", orderId)
+      .eq("payment_status", "pending")
+      .select("id")
+      .maybeSingle();
 
   if (updateError) throw updateError;
 
-  const { data: items } = await supabase
+  // Jangan melepas stok kalau pesanan sudah berubah status
+  if (!updatedOrder) return;
+
+  const { data: items, error: itemError } = await supabase
     .from("order_items")
     .select("product_id")
     .eq("order_id", orderId);
 
+  if (itemError) throw itemError;
+
   for (const item of items || []) {
-    const { data: otherOrders } = await supabase
-      .from("order_items")
-      .select("order_id,orders!inner(payment_status,expires_at)")
-      .eq("product_id", item.product_id)
-      .eq("orders.payment_status", "pending")
-      .gt("orders.expires_at", new Date().toISOString());
+    const { data: otherOrders, error: otherError } =
+      await supabase
+        .from("order_items")
+        .select("order_id,orders!inner(payment_status,expires_at)")
+        .eq("product_id", item.product_id)
+        .eq("orders.payment_status", "pending")
+        .gt("orders.expires_at", new Date().toISOString());
+
+    if (otherError) throw otherError;
 
     if (!otherOrders || otherOrders.length === 0) {
-      await supabase
+      const { error: productError } = await supabase
         .from("products")
         .update({
           status: "available",
@@ -92,87 +163,133 @@ async function releaseOrder(orderId, paymentStatus) {
         })
         .eq("id", item.product_id)
         .eq("status", "reserved");
+
+      if (productError) throw productError;
     }
   }
 }
 
-// Toko
+// ==============================
+// HALAMAN TOKO
+// ==============================
+
 app.get("/api/store", async (req, res) => {
   try {
     await expireOrders();
 
-    const { data: categories, error: catError } = await supabase
-      .from("categories")
-      .select("*")
-      .order("name");
+    const { data: categories, error: catError } =
+      await supabase
+        .from("categories")
+        .select("*")
+        .order("name");
 
     if (catError) throw catError;
 
-    const { data: products, error: productError } = await supabase
-      .from("products")
-      .select("*")
-      .neq("status", "hidden")
-      .order("created_at", { ascending: false });
+    const { data: products, error: productError } =
+      await supabase
+        .from("products")
+        .select("*")
+        .neq("status", "hidden")
+        .order("created_at", { ascending: false });
 
     if (productError) throw productError;
 
-    const mapped = (products || []).map(p => ({
+    const mappedProducts = (products || []).map(p => ({
       ...p,
       image: p.image_url || "",
-      category: categories.find(c => c.id === p.category_id)?.name || ""
+      category:
+        categories.find(c => c.id === p.category_id)?.name || ""
     }));
 
-    res.json({ categories: categories || [], products: mapped });
-  } catch (e) {
-    fail(res, e, 500);
+    res.json({
+      categories: categories || [],
+      products: mappedProducts
+    });
+  } catch (error) {
+    fail(res, error, 500);
   }
 });
 
-// Membuat pesanan dan reservasi 15 menit
+// ==============================
+// CHECKOUT DAN PEMBUATAN PESANAN
+// ==============================
+
 app.post("/api/orders", async (req, res) => {
   let reservedOrder = null;
 
   try {
     await expireOrders();
 
-    const { buyer_name, phone, address, product_id } = req.body;
+    const {
+      buyer_name,
+      phone,
+      address,
+      product_id
+    } = req.body;
 
-    if (!buyer_name || !phone || !address || !product_id) {
-      return res.status(400).json({ error: "Lengkapi semua data checkout." });
+    if (
+      !buyer_name ||
+      !phone ||
+      !address ||
+      !product_id
+    ) {
+      return res.status(400).json({
+        error: "Lengkapi semua data checkout."
+      });
     }
 
-    const { data, error } = await supabase.rpc("reserve_product_order", {
-      p_product_id: product_id,
-      p_customer_name: buyer_name,
-      p_customer_phone: phone,
-      p_shipping_address: address
-    });
+    // Reservasi stok dilakukan oleh fungsi SQL
+    const { data, error } = await supabase.rpc(
+      "reserve_product_order",
+      {
+        p_product_id: product_id,
+        p_customer_name: String(buyer_name).trim(),
+        p_customer_phone: String(phone).trim(),
+        p_shipping_address: String(address).trim()
+      }
+    );
 
     if (error) throw error;
 
     reservedOrder = Array.isArray(data) ? data[0] : data;
 
-    if (!reservedOrder) throw new Error("Gagal membuat pesanan.");
+    if (!reservedOrder) {
+      throw new Error("Gagal membuat pesanan.");
+    }
 
+    const orderId = reservedOrder.order_id;
     const invoice = reservedOrder.invoice_number;
+    const amount = Number(reservedOrder.total_amount);
 
-    await supabase
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw new Error("Nominal pesanan tidak valid.");
+    }
+
+    // Simpan nomor pesanan Midtrans
+    const { error: updateError } = await supabase
       .from("orders")
-      .update({ midtrans_order_id: invoice })
-      .eq("id", reservedOrder.order_id);
+      .update({
+        midtrans_order_id: invoice
+      })
+      .eq("id", orderId);
 
+    if (updateError) throw updateError;
+
+    // Membuat transaksi pembayaran
     const transaction = await snap.createTransaction({
       transaction_details: {
         order_id: invoice,
-        gross_amount: rupiahNumber(reservedOrder.total_amount)
+        gross_amount: amount
       },
+
       customer_details: {
-        first_name: buyer_name,
-        phone: phone,
+        first_name: String(buyer_name).trim(),
+        phone: String(phone).trim(),
         shipping_address: {
-          address: address
+          address: String(address).trim()
         }
       },
+
       expiry: {
         unit: "minutes",
         duration: 15
@@ -180,26 +297,38 @@ app.post("/api/orders", async (req, res) => {
     });
 
     res.json({
-      order_id: reservedOrder.order_id,
+      order_id: orderId,
       invoice_number: invoice,
       token: transaction.token,
       redirect_url: transaction.redirect_url,
-      expires_at: new Date(reservedOrder.expires_at).getTime()
+      expires_at: new Date(
+        reservedOrder.expires_at
+      ).getTime()
     });
-  } catch (e) {
+
+  } catch (error) {
     if (reservedOrder?.order_id) {
       try {
-        await releaseOrder(reservedOrder.order_id, "failed");
+        await releaseOrder(
+          reservedOrder.order_id,
+          "failed"
+        );
       } catch (releaseError) {
-        console.error("Release error:", releaseError);
+        console.error(
+          "Gagal melepas reservasi:",
+          releaseError
+        );
       }
     }
-    fail(res, e);
+
+    fail(res, error);
   }
 });
 
+// ==============================
+// DETAIL INVOICE
+// ==============================
 
- // Detail invoice
 app.get("/api/orders/:id", async (req, res) => {
   try {
     await expireOrders();
@@ -211,6 +340,7 @@ app.get("/api/orders/:id", async (req, res) => {
       .maybeSingle();
 
     if (error) throw error;
+
     if (!data) {
       return res.status(404).json({
         error: "Invoice tidak ditemukan."
@@ -230,17 +360,32 @@ app.get("/api/orders/:id", async (req, res) => {
         ? new Date(data.expires_at).getTime()
         : null
     });
-  } catch (e) {
-    fail(res, e, 500);
+
+  } catch (error) {
+    fail(res, error, 500);
   }
 });
 
+// ==============================
+// NOTIFIKASI PEMBAYARAN MIDTRANS
+// ==============================
 
-// Notifikasi pembayaran Midtrans
 app.post("/api/midtrans/notification", async (req, res) => {
   try {
     const body = req.body;
 
+    if (
+      !body.order_id ||
+      !body.status_code ||
+      !body.gross_amount ||
+      !body.signature_key
+    ) {
+      return res.status(400).json({
+        error: "Data notifikasi tidak lengkap."
+      });
+    }
+
+    // Verifikasi signature Midtrans
     const rawSignature = [
       body.order_id,
       body.status_code,
@@ -253,19 +398,22 @@ app.post("/api/midtrans/notification", async (req, res) => {
       .update(rawSignature)
       .digest("hex");
 
-    const received = String(body.signature_key || "");
+    const received = String(body.signature_key);
 
     if (
-      !MIDTRANS_SERVER_KEY ||
+      !/^[a-f0-9]{128}$/i.test(received) ||
       received.length !== expected.length ||
       !crypto.timingSafeEqual(
-        Buffer.from(received),
-        Buffer.from(expected)
+        Buffer.from(received, "hex"),
+        Buffer.from(expected, "hex")
       )
     ) {
-      return res.status(403).json({ error: "Signature tidak valid." });
+      return res.status(403).json({
+        error: "Signature tidak valid."
+      });
     }
 
+    // Cari pesanan berdasarkan nomor invoice
     const { data: order, error } = await supabase
       .from("orders")
       .select("*")
@@ -273,55 +421,149 @@ app.post("/api/midtrans/notification", async (req, res) => {
       .maybeSingle();
 
     if (error) throw error;
-    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+
+    if (!order) {
+      return res.status(404).json({
+        error: "Pesanan tidak ditemukan."
+      });
+    }
+
+    // Validasi nominal pembayaran
+    const paidAmount = Number(body.gross_amount);
+    const expectedAmount = Number(order.total_amount);
+
+    if (
+      !Number.isSafeInteger(paidAmount) ||
+      !Number.isSafeInteger(expectedAmount) ||
+      paidAmount !== expectedAmount
+    ) {
+      console.error("Nominal pembayaran tidak cocok:", {
+        invoice: order.invoice_number,
+        paidAmount,
+        expectedAmount
+      });
+
+      return res.status(400).json({
+        error: "Nominal pembayaran tidak sesuai."
+      });
+    }
 
     const transactionStatus = body.transaction_status;
     const fraudStatus = body.fraud_status;
 
-    if (
+    const isPaid =
       transactionStatus === "settlement" ||
-      (transactionStatus === "capture" && fraudStatus === "accept")
-    ) {
-      const { error: paidError } = await supabase.rpc("mark_order_paid", {
-        p_order_id: order.id,
-        p_midtrans_order_id: body.order_id
-      });
+      (
+        transactionStatus === "capture" &&
+        fraudStatus === "accept"
+      );
+
+    if (isPaid) {
+      // Hindari memproses pembayaran dua kali
+      if (order.payment_status === "paid") {
+        return res.json({
+          received: true,
+          already_paid: true
+        });
+      }
+
+      // Pembayaran setelah pesanan kedaluwarsa
+      // perlu diperiksa secara manual
+      if (order.payment_status !== "pending") {
+        console.error(
+          "Pembayaran diterima untuk pesanan non-pending:",
+          order.invoice_number
+        );
+
+        return res.json({
+          received: true,
+          review_required: true
+        });
+      }
+
+      const { error: paidError } = await supabase.rpc(
+        "mark_order_paid",
+        {
+          p_order_id: order.id,
+          p_midtrans_order_id: body.order_id
+        }
+      );
 
       if (paidError) throw paidError;
 
-      await supabase.from("payments").insert({
-        order_id: order.id,
-        provider: "midtrans",
-        transaction_id: body.transaction_id || null,
-        transaction_status: transactionStatus,
-        payment_type: body.payment_type || null,
-        gross_amount: Number(body.gross_amount)
-      });
+      // Simpan catatan pembayaran
+      const transactionId = body.transaction_id || null;
+
+      if (transactionId) {
+        const { data: existingPayment, error: checkError } =
+          await supabase
+            .from("payments")
+            .select("id")
+            .eq("transaction_id", transactionId)
+            .maybeSingle();
+
+        if (checkError) throw checkError;
+
+        if (!existingPayment) {
+          const { error: paymentError } = await supabase
+            .from("payments")
+            .insert({
+              order_id: order.id,
+              provider: "midtrans",
+              transaction_id: transactionId,
+              transaction_status: transactionStatus,
+              payment_type: body.payment_type || null,
+              gross_amount: paidAmount
+            });
+
+          if (paymentError) throw paymentError;
+        }
+      }
+
     } else if (
       ["expire", "cancel", "deny"].includes(transactionStatus)
     ) {
+      const statusMap = {
+        expire: "expired",
+        cancel: "cancelled",
+        deny: "failed"
+      };
+
       await releaseOrder(
         order.id,
-        transactionStatus === "expire" ? "expired" :
-        transactionStatus === "cancel" ? "cancelled" : "failed"
+        statusMap[transactionStatus]
       );
     }
 
-    res.json({ received: true });
-  } catch (e) {
-    fail(res, e, 500);
+    res.json({
+      received: true
+    });
+
+  } catch (error) {
+    fail(res, error, 500);
   }
 });
 
-// Admin
+// ==============================
+// ADMIN: DATA DASHBOARD
+// ==============================
+
 app.get("/api/admin/data", adminOnly, async (req, res) => {
   try {
-    const { data: categories, error: catError } = await supabase
-      .from("categories").select("*").order("name");
+    const { data: categories, error: catError } =
+      await supabase
+        .from("categories")
+        .select("*")
+        .order("name");
+
     if (catError) throw catError;
 
-    const { data: products, error: productError } = await supabase
-      .from("products").select("*").order("created_at", { ascending: false });
+    const { data: products, error: productError } =
+      await supabase
+        .from("products")
+        .select("*")
+        .order("created_at", { ascending: false });
+
     if (productError) throw productError;
 
     res.json({
@@ -331,51 +573,87 @@ app.get("/api/admin/data", adminOnly, async (req, res) => {
         image: p.image_url || ""
       }))
     });
-  } catch (e) {
-    fail(res, e, 500);
+
+  } catch (error) {
+    fail(res, error, 500);
   }
 });
 
+// ==============================
+// ADMIN: KATEGORI
+// ==============================
+
 app.post("/api/admin/categories", adminOnly, async (req, res) => {
   try {
+    const name = String(req.body.name || "").trim();
+
+    if (!name) {
+      return res.status(400).json({
+        error: "Nama kategori wajib diisi."
+      });
+    }
+
     const { data, error } = await supabase
       .from("categories")
-      .insert({ name: req.body.name })
-      .select().single();
+      .insert({ name })
+      .select()
+      .single();
+
     if (error) throw error;
+
     res.json(data);
-  } catch (e) {
-    fail(res, e);
+
+  } catch (error) {
+    fail(res, error);
   }
 });
 
 app.put("/api/admin/categories/:id", adminOnly, async (req, res) => {
   try {
+    const name = String(req.body.name || "").trim();
+
+    if (!name) {
+      return res.status(400).json({
+        error: "Nama kategori wajib diisi."
+      });
+    }
+
     const { data, error } = await supabase
       .from("categories")
-      .update({ name: req.body.name })
+      .update({ name })
       .eq("id", req.params.id)
-      .select().single();
+      .select()
+      .single();
+
     if (error) throw error;
+
     res.json(data);
-  } catch (e) {
-    fail(res, e);
+
+  } catch (error) {
+    fail(res, error);
   }
 });
 
 app.delete("/api/admin/categories/:id", adminOnly, async (req, res) => {
   try {
     const { error } = await supabase
-      .from("categories").delete().eq("id", req.params.id);
+      .from("categories")
+      .delete()
+      .eq("id", req.params.id);
+
     if (error) throw error;
+
     res.json({ success: true });
-  } catch (e) {
-    fail(res, e);
+
+  } catch (error) {
+    fail(res, error);
   }
 });
 
+// ==============================
+// ADMIN: TAMBAH PRODUK
+// ==============================
 
-// Tambah produk
 app.post("/api/admin/products", adminOnly, async (req, res) => {
   try {
     const {
@@ -388,35 +666,50 @@ app.post("/api/admin/products", adminOnly, async (req, res) => {
       status
     } = req.body;
 
-    if (!name || !Number.isFinite(Number(price)) || Number(price) <= 0) {
+    const productName = String(name || "").trim();
+
+    if (!productName || !validPrice(price)) {
       return res.status(400).json({
         error: "Nama dan harga produk wajib diisi dengan benar."
       });
     }
 
-    const allowedStatuses = [
-      "available", "sold_out", "hidden"
-    ];
-
     const productStatus = status || "available";
 
-    if (!allowedStatuses.includes(productStatus)) {
+    if (
+      !["available", "sold_out", "hidden"].includes(productStatus)
+    ) {
       return res.status(400).json({
         error: "Status produk tidak valid."
       });
     }
 
-    const productStock = Math.max(0, Number(stock ?? 1));
+    const productStock = stock === undefined ? 1 : Number(stock);
+
+    if (!validStock(productStock)) {
+      return res.status(400).json({
+        error: "Stok harus berupa angka bulat minimal 0."
+      });
+    }
+
+    if (productStatus === "available" && productStock < 1) {
+      return res.status(400).json({
+        error: "Produk tersedia harus memiliki stok minimal 1."
+      });
+    }
+
+    const finalStock =
+      productStatus === "sold_out" ? 0 : productStock;
 
     const { data, error } = await supabase
       .from("products")
       .insert({
-        name,
+        name: productName,
         description: description || "",
         price: Number(price),
         image_url: image_url || "",
         category_id: category_id || null,
-        stock: productStatus === "sold_out" ? 0 : productStock,
+        stock: finalStock,
         status: productStatus
       })
       .select()
@@ -425,49 +718,107 @@ app.post("/api/admin/products", adminOnly, async (req, res) => {
     if (error) throw error;
 
     res.json(data);
-  } catch (e) {
-    fail(res, e);
+
+  } catch (error) {
+    fail(res, error);
   }
 });
 
-// Edit produk
+// ==============================
+// ADMIN: EDIT PRODUK
+// ==============================
+
 app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
   try {
     const p = req.body;
     const update = {};
 
-    if (p.name !== undefined) update.name = p.name;
-    if (p.description !== undefined) update.description = p.description;
-    if (p.price !== undefined) {
-      if (!Number.isFinite(Number(p.price)) || Number(p.price) <= 0) {
-        return res.status(400).json({ error: "Harga tidak valid." });
+    if (p.name !== undefined) {
+      const name = String(p.name).trim();
+
+      if (!name) {
+        return res.status(400).json({
+          error: "Nama produk tidak boleh kosong."
+        });
       }
+
+      update.name = name;
+    }
+
+    if (p.description !== undefined) {
+      update.description = p.description;
+    }
+
+    if (p.price !== undefined) {
+      if (!validPrice(p.price)) {
+        return res.status(400).json({
+          error: "Harga harus berupa angka bulat lebih dari 0."
+        });
+      }
+
       update.price = Number(p.price);
     }
 
-    if (p.image_url !== undefined) update.image_url = p.image_url;
-    if (p.category_id !== undefined) update.category_id = p.category_id;
+    if (p.image_url !== undefined) {
+      update.image_url = p.image_url;
+    }
+
+    if (p.category_id !== undefined) {
+      update.category_id = p.category_id || null;
+    }
 
     if (p.stock !== undefined) {
-      const stock = Number(p.stock);
-      if (!Number.isInteger(stock) || stock < 0) {
-        return res.status(400).json({ error: "Stok tidak valid." });
+      if (!validStock(p.stock)) {
+        return res.status(400).json({
+          error: "Stok tidak valid."
+        });
       }
-      update.stock = stock;
+
+      update.stock = Number(p.stock);
     }
 
     if (p.status !== undefined) {
-      const allowedStatuses = [
-        "available", "sold_out", "hidden"
-      ];
-
-      if (!allowedStatuses.includes(p.status)) {
-        return res.status(400).json({ error: "Status tidak valid." });
+      if (
+        !["available", "sold_out", "hidden"].includes(p.status)
+      ) {
+        return res.status(400).json({
+          error: "Status produk tidak valid."
+        });
       }
 
       update.status = p.status;
 
-      if (p.status === "sold_out") update.stock = 0;
+      if (p.status === "sold_out") {
+        update.stock = 0;
+      }
+    }
+
+    // Status tersedia harus punya stok
+    const { data: currentProduct, error: currentError } =
+      await supabase
+        .from("products")
+        .select("stock,status")
+        .eq("id", req.params.id)
+        .maybeSingle();
+
+    if (currentError) throw currentError;
+
+    if (!currentProduct) {
+      return res.status(404).json({
+        error: "Produk tidak ditemukan."
+      });
+    }
+
+    const finalStatus = update.status || currentProduct.status;
+    const finalStock =
+      update.stock !== undefined
+        ? update.stock
+        : currentProduct.stock;
+
+    if (finalStatus === "available" && finalStock < 1) {
+      return res.status(400).json({
+        error: "Produk tersedia harus memiliki stok minimal 1."
+      });
     }
 
     update.updated_at = new Date().toISOString();
@@ -482,33 +833,37 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
     if (error) throw error;
 
     res.json(data);
-  } catch (e) {
-    fail(res, e);
+
+  } catch (error) {
+    fail(res, error);
   }
 });
+
+// ==============================
+// ADMIN: HAPUS PRODUK
+// ==============================
 
 app.delete("/api/admin/products/:id", adminOnly, async (req, res) => {
   try {
     const { error } = await supabase
-      .from("products").delete().eq("id", req.params.id);
+      .from("products")
+      .delete()
+      .eq("id", req.params.id);
+
     if (error) throw error;
-    res.json({ success: true });
-  } catch (e) {
-    fail(res, e);
+
+    res.json({
+      success: true
+    });
+
+  } catch (error) {
+    fail(res, error);
   }
 });
 
-// Cek konfigurasi sebelum server berjalan
-if (
-  !process.env.SUPABASE_URL ||
-  !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY) ||
-  !ADMIN_KEY ||
-  !MIDTRANS_SERVER_KEY ||
-  !process.env.MIDTRANS_CLIENT_KEY
-) {
-  console.error("Konfigurasi Environment Variables belum lengkap.");
-  process.exit(1);
-}
+// ==============================
+// JALANKAN SERVER
+// ==============================
 
 app.listen(PORT, () => {
   console.log(`GUMI STORE berjalan di port ${PORT}`);
