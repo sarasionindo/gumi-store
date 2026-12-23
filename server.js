@@ -198,7 +198,8 @@ app.post("/api/orders", async (req, res) => {
   }
 });
 
-// Detail invoice
+
+ // Detail invoice
 app.get("/api/orders/:id", async (req, res) => {
   try {
     await expireOrders();
@@ -210,20 +211,30 @@ app.get("/api/orders/:id", async (req, res) => {
       .maybeSingle();
 
     if (error) throw error;
-    if (!data) return res.status(404).json({ error: "Invoice tidak ditemukan." });
+    if (!data) {
+      return res.status(404).json({
+        error: "Invoice tidak ditemukan."
+      });
+    }
 
     res.json({
       id: data.id,
       invoice_number: data.invoice_number,
-      total: Number(data.total_amount),
-      status: data.payment_status,
+      customer_name: data.customer_name,
+      customer_phone: data.customer_phone,
+      shipping_address: data.shipping_address,
+      total_amount: Number(data.total_amount),
+      payment_status: data.payment_status,
       order_status: data.order_status,
-      expires_at: new Date(data.expires_at).getTime()
+      expires_at: data.expires_at
+        ? new Date(data.expires_at).getTime()
+        : null
     });
   } catch (e) {
     fail(res, e, 500);
   }
 });
+
 
 // Notifikasi pembayaran Midtrans
 app.post("/api/midtrans/notification", async (req, res) => {
