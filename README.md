@@ -1,55 +1,63 @@
 # GUMI STORE 🩷
 
-Website toko preloved dengan fitur:
+Website toko preloved dengan sistem pembayaran QRIS manual.
+
+Fitur:
 - Katalog produk dan kategori.
 - Panel admin untuk mengelola produk.
+- Upload foto produk.
 - Checkout dan invoice pembelian.
-- Reservasi stok selama 15 menit.
-- Pembayaran melalui Midtrans Snap.
+- Reservasi stok selama 30 menit.
+- Pembayaran menggunakan QRIS manual.
+- Konfirmasi pembayaran oleh admin.
+- Pelepasan reservasi otomatis saat invoice kedaluwarsa.
 - Database menggunakan Supabase PostgreSQL.
 
 ## Teknologi
+
 - Node.js
 - Express.js
 - Supabase PostgreSQL
-- Midtrans Snap
+- Supabase Storage
 - HTML, CSS, JavaScript
+- Multer
 
 ## Menjalankan secara lokal
 
 1. Install Node.js versi LTS.
 2. Clone repository ini.
-3. Jalankan `npm install`.
-4. Salin `.env.example` menjadi `.env`.
-5. Isi seluruh environment variable yang diperlukan.
-6. Jalankan `npm start`.
-7. Buka `http://localhost:3000`.
+3. Masuk ke folder project.
+4. Jalankan `npm install`.
+5. Salin `.env.example` menjadi `.env`.
+6. Isi environment variable yang diperlukan.
+7. Jalankan `npm start`.
+8. Buka `http://localhost:3000`.
 
 ## Environment Variables
 
 | Variable | Keterangan |
 |---|---|
-| PORT | Port server |
-| ADMIN_KEY | Password panel admin |
+| PORT | Port server, default 3000 |
+| ADMIN_KEY | Password panel admin, minimal 24 karakter |
 | SUPABASE_URL | URL project Supabase |
 | SUPABASE_SECRET_KEY | Secret key Supabase |
-| MIDTRANS_SERVER_KEY | Server Key Midtrans |
-| MIDTRANS_CLIENT_KEY | Client Key Midtrans |
-| MIDTRANS_IS_PRODUCTION | false untuk Sandbox |
-| APP_BASE_URL | Alamat website |
+| APP_BASE_URL | Alamat website yang digunakan untuk membuat link invoice |
 
 Jangan pernah mengunggah file `.env` atau secret key ke GitHub.
 
 ## Database Supabase
 
-Project membutuhkan tabel:
-- categories
-- products
-- orders
-- order_items
-- payments
+Tabel yang digunakan:
+
+- `categories`
+- `products`
+- `orders`
+- `order_items`
+
+Tabel `payments` tersedia pada database, tetapi sistem pembayaran QRIS manual saat ini tidak menggunakan integrasi pembayaran otomatis.
 
 Fungsi database:
+
 - `reserve_product_order`
 - `mark_order_paid`
 - `expire_pending_orders`
@@ -57,15 +65,36 @@ Fungsi database:
 
 Backend menggunakan Supabase secret key. Jangan pernah memasukkan key tersebut ke kode frontend.
 
-## Pembayaran Midtrans
+## Supabase Storage
 
-Gunakan Sandbox terlebih dahulu.
+Buat bucket Storage dengan nama:
 
-URL notifikasi Midtrans:
+`product-images`
 
-`https://alamat-toko-kamu/api/midtrans/notification`
+Bucket digunakan untuk menyimpan foto produk.
 
-Pembayaran dinyatakan berhasil berdasarkan notifikasi pembayaran yang diverifikasi oleh server.
+Upload foto hanya dapat dilakukan melalui panel admin yang dilindungi ADMIN_KEY.
+
+## Sistem Pembayaran QRIS Manual
+
+1. Pembeli memilih produk dan mengisi data checkout.
+2. Sistem membuat pesanan dan mereservasi stok selama 30 menit.
+3. Pembeli diarahkan ke halaman invoice.
+4. Pembeli melakukan pembayaran menggunakan QRIS.
+5. Pembeli mengirimkan invoice dan bukti pembayaran melalui WhatsApp admin.
+6. Admin memeriksa transaksi pada rekening atau aplikasi QRIS.
+7. Setelah pembayaran benar-benar diterima, admin mengonfirmasi pesanan melalui panel admin.
+
+Pembayaran tidak diverifikasi secara otomatis oleh sistem.
+
+Jangan mengonfirmasi pembayaran hanya berdasarkan screenshot bukti transfer. Pastikan dana benar-benar diterima.
+
+## Kedaluwarsa Reservasi
+
+- Reservasi berlaku selama 30 menit.
+- Jika pembayaran belum dikonfirmasi sampai batas waktu, pesanan kedaluwarsa.
+- Stok produk dilepaskan kembali agar dapat dibeli oleh pelanggan lain.
+- Pemeriksaan kedaluwarsa dipicu oleh request ke server, belum menggunakan scheduler terpisah.
 
 ## Panel Admin
 
@@ -73,17 +102,31 @@ Buka:
 
 `/admin.html`
 
-Masukkan ADMIN_KEY untuk mengelola kategori dan produk.
+Masukkan ADMIN_KEY untuk mengelola kategori, produk, foto, dan pesanan.
+
+Admin bertanggung jawab memeriksa pembayaran sebelum menyetujui pesanan.
 
 ## Deployment
 
-Website direncanakan menggunakan Render sebagai hosting Node.js dan Supabase sebagai database.
+Website direncanakan menggunakan:
 
-Pastikan seluruh environment variable sudah diatur di Render.
+- Render sebagai hosting Node.js.
+- Supabase sebagai database dan penyimpanan foto.
 
-## Catatan Penting
+Pastikan environment variable berikut sudah diatur di Render:
 
-- Reservasi produk dirancang selama 15 menit.
-- Pemeriksaan kedaluwarsa saat ini dipicu oleh request ke server, belum menggunakan scheduler terpisah.
-- Uji seluruh alur checkout dan pembayaran di Sandbox sebelum Production.
-- Jangan gunakan website untuk menerima pembayaran sungguhan sebelum seluruh pengujian dan konfigurasi selesai.
+- `PORT` (dikelola oleh Render).
+- `ADMIN_KEY`
+- `SUPABASE_URL`
+- `SUPABASE_SECRET_KEY`
+- `APP_BASE_URL`
+
+Untuk production, gunakan alamat website HTTPS.
+
+## Catatan Keamanan
+
+- Jangan pernah mengunggah `.env` ke GitHub.
+- Jangan membagikan Supabase secret key.
+- Gunakan ADMIN_KEY yang kuat dan tidak mudah ditebak.
+- Jangan mengonfirmasi pesanan sebelum pembayaran benar-benar diterima.
+- Lakukan pengujian seluruh alur sebelum website digunakan untuk transaksi pelanggan.
