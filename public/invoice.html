@@ -5,189 +5,100 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffe3ed">
-<meta name="description" content="Detail pesanan GUMI STORE">
 <title>Invoice - GUMI STORE</title>
-
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;
-  padding:20px;
-  background:#fff7fa;
-  color:#553744;
-  font:15px system-ui,sans-serif;
-}
+body{margin:0;padding:20px;background:#fff7fa;color:#553744;font:15px system-ui,sans-serif}
 main{max-width:620px;margin:25px auto}
-.card{
-  background:white;
-  border:1px solid #f4dce5;
-  border-radius:20px;
-  padding:22px;
-  margin-bottom:16px;
-  box-shadow:0 5px 20px #7542570b;
-}
+.card{background:white;border:1px solid #f4dce5;border-radius:20px;padding:22px;margin-bottom:16px;box-shadow:0 5px 20px #7542570b}
 .brand{text-align:center;margin-bottom:20px}
 .brand h1{margin:0;color:#d65b88;font-size:27px}
 .brand p{margin:5px 0;color:#997783;font-size:13px}
 h2{font-size:17px;margin:0 0 16px}
 .muted{color:#987f89;font-size:13px}
-.row{
-  display:flex;
-  justify-content:space-between;
-  gap:15px;
-  padding:9px 0;
-  border-bottom:1px solid #f8edf1;
-}
+.row{display:flex;justify-content:space-between;gap:15px;padding:9px 0;border-bottom:1px solid #f8edf1}
 .row:last-child{border:0}
 .row span:last-child{text-align:right;overflow-wrap:anywhere}
-.total{
-  font-size:19px;
-  font-weight:800;
-  color:#d65b88;
-}
-.status{
-  display:inline-block;
-  border-radius:30px;
-  padding:7px 13px;
-  background:#fff0f5;
-  color:#bd4e78;
-  font-size:13px;
-  font-weight:700;
-}
+.total{font-size:19px;font-weight:800;color:#d65b88}
+.status{display:inline-block;border-radius:30px;padding:7px 13px;background:#fff0f5;color:#bd4e78;font-size:13px;font-weight:700}
 .status.paid{background:#e8f8ee;color:#27834b}
 .status.failed{background:#fff0ee;color:#bd493d}
 .status.expired{background:#f0edf1;color:#756875}
-.item{
-  padding:12px 0;
-  border-bottom:1px solid #f8edf1;
-}
+.item{padding:12px 0;border-bottom:1px solid #f8edf1}
 .item:last-child{border:0}
 .item-name{font-weight:700}
 .item-detail{font-size:13px;color:#987f89;margin-top:4px}
-.countdown{
-  font-size:30px;
-  font-weight:800;
-  color:#d65b88;
-  text-align:center;
-  margin:10px 0;
-  font-variant-numeric:tabular-nums;
-}
-.notice{
-  background:#fff4f7;
-  border-radius:13px;
-  padding:13px;
-  line-height:1.6;
-  font-size:13px;
-}
-button{
-  width:100%;
-  border:0;
-  background:#d65b88;
-  color:white;
-  padding:13px;
-  border-radius:12px;
-  font-size:14px;
-  font-weight:700;
-  cursor:pointer;
-}
+.countdown{font-size:30px;font-weight:800;color:#d65b88;text-align:center;margin:10px 0;font-variant-numeric:tabular-nums}
+.notice{background:#fff4f7;border-radius:13px;padding:13px;line-height:1.6;font-size:13px}
+button{width:100%;border:0;background:#d65b88;color:white;padding:13px;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer}
 button:disabled{opacity:.6;cursor:not-allowed}
 .error{color:#b74343;text-align:center;padding:15px}
 footer{text-align:center;color:#a78b96;font-size:12px;padding:15px}
 .hidden{display:none}
-@media(max-width:480px){
-  body{padding:13px}
-  main{margin:12px auto}
-  .card{padding:18px}
-}
+@media(max-width:480px){body{padding:13px}main{margin:12px auto}.card{padding:18px}}
 </style>
 </head>
-
 <body>
 <main>
-  <header class="brand">
-    <h1>GUMI STORE</h1>
-    <p>Thank you for shopping with us ♡</p>
-  </header>
+<header class="brand">
+<h1>GUMI STORE</h1>
+<p>Thank you for shopping with us ♡</p>
+</header>
 
-  <div id="loading" class="card" style="text-align:center">
-    Memuat detail pesanan...
-  </div>
+<div id="loading" class="card" style="text-align:center">Memuat detail pesanan...</div>
 
-  <div id="errorBox" class="card hidden">
-    <p class="error" id="errorText"></p>
-    <button id="retryButton" type="button">Coba Lagi</button>
-  </div>
+<div id="errorBox" class="card hidden">
+<p class="error" id="errorText"></p>
+<button id="retryButton" type="button">Coba Lagi</button>
+</div>
 
-  <div id="invoice" class="hidden">
-    <section class="card">
-      <h2>Detail Pesanan</h2>
-      <div class="row">
-        <span class="muted">Nomor invoice</span>
-        <strong id="invoiceNumber">-</strong>
-      </div>
-      <div class="row">
-        <span class="muted">Tanggal pesanan</span>
-        <span id="createdAt">-</span>
-      </div>
-      <div class="row">
-        <span class="muted">Status pembayaran</span>
-        <span id="paymentStatus" class="status">-</span>
-      </div>
-    </section>
+<div id="invoice" class="hidden">
+<section class="card">
+<h2>Detail Pesanan</h2>
+<div class="row"><span class="muted">Nomor invoice</span><strong id="invoiceNumber">-</strong></div>
+<div class="row"><span class="muted">Tanggal pesanan</span><span id="createdAt">-</span></div>
+<div class="row"><span class="muted">Status pembayaran</span><span id="paymentStatus" class="status">-</span></div>
+</section>
 
-    <section class="card">
-      <h2>Produk</h2>
-      <div id="items"></div>
-      <div class="row">
-        <strong>Total pembayaran</strong>
-        <span class="total" id="total">Rp0</span>
-      </div>
-    </section>
+<section class="card">
+<h2>Produk</h2>
+<div id="items"></div>
+<div class="row"><strong>Total pembayaran</strong><span class="total" id="total">Rp0</span></div>
+</section>
 
-    <section class="card">
-      <h2>Informasi Pembeli</h2>
-      <div class="row">
-        <span class="muted">Nama</span>
-        <span id="customerName">-</span>
-      </div>
-      <div class="row">
-        <span class="muted">Telepon</span>
-        <span id="customerPhone">-</span>
-      </div>
-      <div class="row">
-        <span class="muted">Alamat</span>
-        <span id="customerAddress">-</span>
-      </div>
-    </section>
+<section class="card">
+<h2>Informasi Pembeli</h2>
+<div class="row"><span class="muted">Nama</span><span id="customerName">-</span></div>
+<div class="row"><span class="muted">Telepon</span><span id="customerPhone">-</span></div>
+<div class="row"><span class="muted">Alamat</span><span id="customerAddress">-</span></div>
+</section>
 
-    <section class="card" id="waitingCard">
-      <h2 style="text-align:center">Menunggu Pembayaran</h2>
-      <p class="muted" style="text-align:center">
-        Selesaikan pembayaran sebelum waktu habis.
-      </p>
-      <div class="countdown" id="countdown">15:00</div>
-      <div class="notice">
-        Status pembayaran akan diperbarui otomatis. Jangan tutup halaman
-        sebelum pembayaran selesai.
-      </div>
-    </section>
+<section class="card" id="waitingCard">
+<h2 style="text-align:center">Menunggu Pembayaran</h2>
+<p class="muted" style="text-align:center">Selesaikan pembayaran sebelum waktu habis.</p>
+<div class="countdown" id="countdown">15:00</div>
+<div class="notice">Status pembayaran akan diperbarui otomatis. Jangan tutup halaman sebelum pembayaran selesai.</div>
+</section>
 
-    <section class="card hidden" id="finishedCard">
-      <h2 id="finishedTitle" style="text-align:center">Status Pesanan</h2>
-      <p id="finishedMessage" class="muted" style="text-align:center"></p>
-    </section>
+<section class="card hidden" id="finishedCard">
+<h2 id="finishedTitle" style="text-align:center">Status Pesanan</h2>
+<p id="finishedMessage" class="muted" style="text-align:center"></p>
+</section>
 
-    <button id="refreshButton" type="button">Perbarui Status Pesanan</button>
-  </div>
+<button id="refreshButton" type="button">Perbarui Status Pesanan</button>
+</div>
 
-  <footer>GUMI STORE · Preloved with love ♡</footer>
+<footer>GUMI STORE · Preloved with love ♡</footer>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 
 const params = new URLSearchParams(location.search);
-const orderId = params.get("id");
+
+// Backend Midtrans mengirim ?order=
+// Tetap mendukung ?id= untuk tautan lama.
+const orderId = params.get("order") || params.get("id");
 
 let expiryTime = null;
 let pollTimer = null;
@@ -196,11 +107,11 @@ let loading = false;
 let terminal = false;
 
 const money = value =>
-  new Intl.NumberFormat("id-ID", {
+  new Intl.NumberFormat("id-ID",{
     style:"currency",
     currency:"IDR",
     maximumFractionDigits:0
-  }).format(Number(value) || 0);
+  }).format(Number(value)||0);
 
 const safeText = value =>
   value === null || value === undefined || value === ""
@@ -214,6 +125,13 @@ function showError(message){
   $("errorText").textContent = message;
 }
 
+function formatDate(value){
+  if(!value) return "-";
+  const date = new Date(value);
+  if(Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"});
+}
+
 function statusInfo(status){
   const map = {
     pending:["Menunggu Pembayaran","pending"],
@@ -225,25 +143,14 @@ function statusInfo(status){
     shipped:["Dikirim","paid"],
     completed:["Selesai","paid"]
   };
-  return map[String(status || "").toLowerCase()]
-    || [safeText(status),"pending"];
-}
-
-function formatDate(value){
-  if(!value) return "-";
-  const date = new Date(value);
-  if(Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("id-ID",{
-    dateStyle:"medium",
-    timeStyle:"short"
-  });
+  return map[String(status||"").toLowerCase()] || [safeText(status),"pending"];
 }
 
 function renderItems(items){
   const container = $("items");
   container.replaceChildren();
 
-  if(!Array.isArray(items) || items.length === 0){
+  if(!Array.isArray(items)||items.length===0){
     const empty = document.createElement("p");
     empty.className = "muted";
     empty.textContent = "Tidak ada detail produk.";
@@ -251,20 +158,22 @@ function renderItems(items){
     return;
   }
 
-  items.forEach(item => {
+  items.forEach(item=>{
     const box = document.createElement("div");
     box.className = "item";
 
     const name = document.createElement("div");
     name.className = "item-name";
-    name.textContent = safeText(item.product_name || item.name);
+    name.textContent = safeText(item.product_name);
 
     const detail = document.createElement("div");
     detail.className = "item-detail";
-    const quantity = Number(item.quantity) || 0;
-    const price = Number(item.price) || 0;
+
+    const quantity = Number(item.quantity)||0;
+    const price = Number(item.price)||0;
+
     detail.textContent =
-      `${money(price)} × ${quantity} = ${money(item.subtotal ?? price * quantity)}`;
+      `${money(price)} × ${quantity} = ${money(item.subtotal ?? price*quantity)}`;
 
     box.append(name,detail);
     container.appendChild(box);
@@ -281,21 +190,24 @@ function updateCountdown(){
   $("countdown").textContent =
     `${String(minutes).padStart(2,"0")}:${String(seconds).padStart(2,"0")}`;
 
-  if(remaining <= 0){
+  if(remaining<=0){
     $("countdown").textContent = "00:00";
+
     if(countdownTimer){
       clearInterval(countdownTimer);
       countdownTimer = null;
     }
+
     loadOrder();
   }
 }
 
 function setOrderStatus(order){
-  const payment = String(order.payment_status || "").toLowerCase();
-  const orderStatus = String(order.order_status || "").toLowerCase();
+  const payment = String(order.payment_status||"").toLowerCase();
+  const orderStatus = String(order.order_status||"").toLowerCase();
 
   const [label,style] = statusInfo(payment);
+
   $("paymentStatus").textContent = label;
   $("paymentStatus").className = `status ${style}`;
 
@@ -314,13 +226,13 @@ function setOrderStatus(order){
 
     $("finishedTitle").textContent = label;
     $("finishedMessage").textContent =
-      messages[payment] ||
-      `Status pesanan saat ini: ${safeText(orderStatus)}.`;
+      messages[payment] || `Status pesanan saat ini: ${safeText(orderStatus)}.`;
 
     if(pollTimer){
       clearInterval(pollTimer);
       pollTimer = null;
     }
+
     if(countdownTimer){
       clearInterval(countdownTimer);
       countdownTimer = null;
@@ -333,6 +245,7 @@ function setOrderStatus(order){
 
 async function loadOrder(){
   if(loading || !orderId) return;
+
   loading = true;
   $("refreshButton").disabled = true;
 
@@ -343,6 +256,7 @@ async function loadOrder(){
     );
 
     let data;
+
     try{
       data = await response.json();
     }catch{
@@ -353,8 +267,13 @@ async function loadOrder(){
       throw new Error(data.error || "Pesanan tidak dapat ditemukan.");
     }
 
-    const order = data.order;
-    if(!order) throw new Error("Data pesanan tidak tersedia.");
+    // Backend mengirim data pesanan langsung,
+    // bukan di dalam properti data.order.
+    const order = data;
+
+    if(!order.id || !order.invoice_number){
+      throw new Error("Format data invoice tidak sesuai.");
+    }
 
     $("loading").classList.add("hidden");
     $("errorBox").classList.add("hidden");
@@ -369,10 +288,17 @@ async function loadOrder(){
         .filter(Boolean).join(", ") || "-";
 
     $("total").textContent = money(order.total_amount);
+
+    // Backend mengirim items dalam properti data.items.
     renderItems(data.items);
 
-    if(order.expires_at){
-      const parsedExpiry = Date.parse(order.expires_at);
+    // Backend mengirim expires_at dalam timestamp milidetik.
+    if(order.expires_at !== null && order.expires_at !== undefined){
+      const numericExpiry = Number(order.expires_at);
+      const parsedExpiry = Number.isFinite(numericExpiry)
+        ? numericExpiry
+        : Date.parse(order.expires_at);
+
       expiryTime = Number.isFinite(parsedExpiry) ? parsedExpiry : null;
     }
 
