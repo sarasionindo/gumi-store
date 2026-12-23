@@ -7,7 +7,6 @@
 <meta name="theme-color" content="#ffe3ed">
 <meta name="referrer" content="no-referrer">
 <title>Invoice - GUMI STORE</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:20px;background:#fff7fa;color:#553744;font:15px system-ui,sans-serif}
@@ -40,18 +39,14 @@ footer{text-align:center;color:#a78b96;font-size:12px;padding:15px}
 @media(max-width:480px){body{padding:13px}main{margin:12px auto}.card{padding:18px}}
 </style>
 </head>
-
 <body>
 <main>
-
 <header class="brand">
 <h1>GUMI STORE</h1>
 <p>Thank you for shopping with us ♡</p>
 </header>
 
-<div id="loading" class="card" style="text-align:center">
-Memuat detail pesanan...
-</div>
+<div id="loading" class="card" style="text-align:center">Memuat detail pesanan...</div>
 
 <div id="errorBox" class="card hidden">
 <p class="error" id="errorText"></p>
@@ -59,57 +54,31 @@ Memuat detail pesanan...
 </div>
 
 <div id="invoice" class="hidden">
-
 <section class="card">
 <h2>Detail Pesanan</h2>
-<div class="row">
-<span class="muted">Nomor invoice</span>
-<strong id="invoiceNumber">-</strong>
-</div>
-<div class="row">
-<span class="muted">Tanggal pesanan</span>
-<span id="createdAt">-</span>
-</div>
-<div class="row">
-<span class="muted">Status pembayaran</span>
-<span id="paymentStatus" class="status">-</span>
-</div>
+<div class="row"><span class="muted">Nomor invoice</span><strong id="invoiceNumber">-</strong></div>
+<div class="row"><span class="muted">Tanggal pesanan</span><span id="createdAt">-</span></div>
+<div class="row"><span class="muted">Status pembayaran</span><span id="paymentStatus" class="status">-</span></div>
 </section>
 
 <section class="card">
 <h2>Produk</h2>
 <div id="items"></div>
-<div class="row">
-<strong>Total pembayaran</strong>
-<span class="total" id="total">Rp0</span>
-</div>
+<div class="row"><strong>Total pembayaran</strong><span class="total" id="total">Rp0</span></div>
 </section>
 
 <section class="card">
 <h2>Informasi Pembeli</h2>
-<div class="row">
-<span class="muted">Nama</span>
-<span id="customerName">-</span>
-</div>
-<div class="row">
-<span class="muted">Telepon</span>
-<span id="customerPhone">-</span>
-</div>
-<div class="row">
-<span class="muted">Alamat</span>
-<span id="customerAddress">-</span>
-</div>
+<div class="row"><span class="muted">Nama</span><span id="customerName">-</span></div>
+<div class="row"><span class="muted">Telepon</span><span id="customerPhone">-</span></div>
+<div class="row"><span class="muted">Alamat</span><span id="customerAddress">-</span></div>
 </section>
 
 <section class="card" id="waitingCard">
 <h2 style="text-align:center">Menunggu Pembayaran</h2>
-<p class="muted" style="text-align:center">
-Selesaikan pembayaran sebelum waktu habis.
-</p>
+<p class="muted" style="text-align:center">Selesaikan pembayaran sebelum waktu habis.</p>
 <div class="countdown" id="countdown">15:00</div>
-<div class="notice">
-Status pembayaran akan diperbarui otomatis. Jangan tutup halaman sebelum pembayaran selesai.
-</div>
+<div class="notice">Status pembayaran akan diperbarui otomatis. Jangan tutup halaman sebelum pembayaran selesai.</div>
 </section>
 
 <section class="card hidden" id="finishedCard">
@@ -117,10 +86,7 @@ Status pembayaran akan diperbarui otomatis. Jangan tutup halaman sebelum pembaya
 <p id="finishedMessage" class="muted" style="text-align:center"></p>
 </section>
 
-<button id="refreshButton" type="button">
-Perbarui Status Pesanan
-</button>
-
+<button id="refreshButton" type="button">Perbarui Status Pesanan</button>
 </div>
 
 <footer>GUMI STORE · Preloved with love ♡</footer>
@@ -128,7 +94,6 @@ Perbarui Status Pesanan
 
 <script>
 const $ = id => document.getElementById(id);
-
 const params = new URLSearchParams(location.search);
 
 const orderId = params.get("order") || params.get("id");
@@ -141,58 +106,50 @@ let loading = false;
 let terminal = false;
 
 const money = value =>
-  new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0
-  }).format(Number(value) || 0);
+  new Intl.NumberFormat("id-ID",{
+    style:"currency",
+    currency:"IDR",
+    maximumFractionDigits:0
+  }).format(Number(value)||0);
 
 const safeText = value =>
   value === null || value === undefined || value === ""
     ? "-"
     : String(value);
 
-function showError(message) {
+function showError(message){
   $("loading").classList.add("hidden");
   $("invoice").classList.add("hidden");
   $("errorBox").classList.remove("hidden");
   $("errorText").textContent = message;
 }
 
-function formatDate(value) {
-  if (!value) return "-";
-
+function formatDate(value){
+  if(!value) return "-";
   const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleString("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  });
+  if(Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short"});
 }
 
-function statusInfo(status) {
+function statusInfo(status){
   const map = {
-    pending: ["Menunggu Pembayaran", "pending"],
-    paid: ["Sudah Dibayar", "paid"],
-    expired: ["Kedaluwarsa", "expired"],
-    cancelled: ["Dibatalkan", "failed"],
-    failed: ["Gagal", "failed"],
-    processing: ["Diproses", "paid"],
-    shipped: ["Dikirim", "paid"],
-    completed: ["Selesai", "paid"]
+    pending:["Menunggu Pembayaran","pending"],
+    paid:["Sudah Dibayar","paid"],
+    expired:["Kedaluwarsa","expired"],
+    cancelled:["Dibatalkan","failed"],
+    failed:["Gagal","failed"],
+    processing:["Diproses","paid"],
+    shipped:["Dikirim","paid"],
+    completed:["Selesai","paid"]
   };
-
-  return map[String(status || "").toLowerCase()]
-    || [safeText(status), "pending"];
+  return map[String(status||"").toLowerCase()] || [safeText(status),"pending"];
 }
 
-function renderItems(items) {
+function renderItems(items){
   const container = $("items");
   container.replaceChildren();
 
-  if (!Array.isArray(items) || items.length === 0) {
+  if(!Array.isArray(items)||items.length===0){
     const empty = document.createElement("p");
     empty.className = "muted";
     empty.textContent = "Tidak ada detail produk.";
@@ -200,7 +157,7 @@ function renderItems(items) {
     return;
   }
 
-  items.forEach(item => {
+  items.forEach(item=>{
     const box = document.createElement("div");
     box.className = "item";
 
@@ -211,117 +168,106 @@ function renderItems(items) {
     const detail = document.createElement("div");
     detail.className = "item-detail";
 
-    const quantity = Number(item.quantity) || 0;
-    const price = Number(item.price) || 0;
+    const quantity = Number(item.quantity)||0;
+    const price = Number(item.price)||0;
 
     detail.textContent =
-      `${money(price)} × ${quantity} = ${money(item.subtotal ?? price * quantity)}`;
+      `${money(price)} × ${quantity} = ${money(item.subtotal ?? price*quantity)}`;
 
-    box.append(name, detail);
+    box.append(name,detail);
     container.appendChild(box);
   });
 }
 
-function updateCountdown() {
-  if (!expiryTime) return;
+function updateCountdown(){
+  if(!expiryTime) return;
 
-  const remaining = Math.max(
-    0,
-    Math.ceil((expiryTime - Date.now()) / 1000)
-  );
-
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
+  const remaining = Math.max(0,Math.ceil((expiryTime-Date.now())/1000));
+  const minutes = Math.floor(remaining/60);
+  const seconds = remaining%60;
 
   $("countdown").textContent =
-    `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    `${String(minutes).padStart(2,"0")}:${String(seconds).padStart(2,"0")}`;
 
-  if (remaining <= 0) {
-    $("countdown").textContent = "00:00";
-
-    if (countdownTimer) {
-      clearInterval(countdownTimer);
-      countdownTimer = null;
-    }
-
+  if(remaining<=0){
+    clearInterval(countdownTimer);
+    countdownTimer = null;
     loadOrder();
   }
 }
 
-function setOrderStatus(order) {
-  const payment = String(order.payment_status || "").toLowerCase();
-  const orderStatus = String(order.order_status || "").toLowerCase();
+function setOrderStatus(order){
+  const payment = String(order.payment_status||"").toLowerCase();
+  const orderStatus = String(order.order_status||"").toLowerCase();
 
-  const [label, style] = statusInfo(payment);
+  const [label,style] = statusInfo(payment);
 
   $("paymentStatus").textContent = label;
   $("paymentStatus").className = `status ${style}`;
 
   terminal = payment !== "pending";
 
-  if (terminal) {
+  if(terminal){
     $("waitingCard").classList.add("hidden");
     $("finishedCard").classList.remove("hidden");
 
     const messages = {
-      paid: "Pembayaran berhasil diterima. Terima kasih sudah berbelanja di GUMI STORE! ♡",
-      expired: "Waktu pembayaran telah habis. Silakan hubungi admin jika membutuhkan bantuan.",
-      cancelled: "Pesanan ini telah dibatalkan.",
-      failed: "Pembayaran tidak berhasil. Silakan hubungi admin GUMI STORE."
+      paid:"Pembayaran berhasil diterima. Terima kasih sudah berbelanja di GUMI STORE! ♡",
+      expired:"Waktu pembayaran telah habis. Silakan hubungi admin jika membutuhkan bantuan.",
+      cancelled:"Pesanan ini telah dibatalkan.",
+      failed:"Pembayaran tidak berhasil. Silakan hubungi admin GUMI STORE."
     };
 
     $("finishedTitle").textContent = label;
     $("finishedMessage").textContent =
-      messages[payment] ||
-      `Status pesanan saat ini: ${safeText(orderStatus)}.`;
+      messages[payment] || `Status pesanan saat ini: ${safeText(orderStatus)}.`;
 
-    if (pollTimer) {
+    if(pollTimer){
       clearInterval(pollTimer);
       pollTimer = null;
     }
 
-    if (countdownTimer) {
+    if(countdownTimer){
       clearInterval(countdownTimer);
       countdownTimer = null;
     }
-  } else {
+  }else{
     $("waitingCard").classList.remove("hidden");
     $("finishedCard").classList.add("hidden");
   }
 }
 
-async function loadOrder() {
-  if (loading || !orderId || !accessToken) return;
+async function loadOrder(){
+  if(loading || !orderId || !accessToken) return;
 
   loading = true;
   $("refreshButton").disabled = true;
+  $("retryButton").disabled = true;
 
-  try {
-    const apiUrl =
-      `/api/orders/${encodeURIComponent(orderId)}?token=${encodeURIComponent(accessToken)}`;
-
-    const response = await fetch(apiUrl, {
-      cache: "no-store",
-      referrerPolicy: "no-referrer"
-    });
+  try{
+    const response = await fetch(
+      `/api/orders/${encodeURIComponent(orderId)}?token=${encodeURIComponent(accessToken)}`,
+      {
+        cache:"no-store",
+        referrerPolicy:"no-referrer"
+      }
+    );
 
     let data;
 
-    try {
+    try{
       data = await response.json();
-    } catch {
+    }catch{
       throw new Error("Respons server tidak dapat dibaca. Coba lagi.");
     }
 
-    if (!response.ok) {
-      throw new Error(
-        data.error || "Invoice tidak ditemukan atau akses tidak valid."
-      );
+    if(!response.ok){
+      throw new Error(data.error || "Pesanan tidak dapat ditemukan atau akses invoice tidak valid.");
     }
 
     const order = data;
 
-    if (!order.id || !order.invoice_number) {
+    if(!order.id || !order.invoice_number){
       throw new Error("Format data invoice tidak sesuai.");
     }
 
@@ -333,78 +279,63 @@ async function loadOrder() {
     $("createdAt").textContent = formatDate(order.created_at);
     $("customerName").textContent = safeText(order.customer_name);
     $("customerPhone").textContent = safeText(order.customer_phone);
-
     $("customerAddress").textContent =
-      [
-        order.shipping_address,
-        order.shipping_city,
-        order.shipping_postal_code
-      ].filter(Boolean).join(", ") || "-";
+      [order.shipping_address,order.shipping_city,order.shipping_postal_code]
+        .filter(Boolean).join(", ") || "-";
 
     $("total").textContent = money(order.total_amount);
+    renderItems(data.items);
 
-    renderItems(order.items);
-
-    if (
-      order.expires_at !== null &&
-      order.expires_at !== undefined
-    ) {
+    if(order.expires_at){
       const numericExpiry = Number(order.expires_at);
-
       const parsedExpiry = Number.isFinite(numericExpiry)
         ? numericExpiry
         : Date.parse(order.expires_at);
 
-      expiryTime = Number.isFinite(parsedExpiry)
-        ? parsedExpiry
-        : null;
+      expiryTime = Number.isFinite(parsedExpiry) ? parsedExpiry : null;
     }
 
     setOrderStatus(order);
 
-    if (!terminal && expiryTime) {
-      if (!countdownTimer) {
-        updateCountdown();
+    if(!terminal && expiryTime){
+      updateCountdown();
 
-        if (!terminal) {
-          countdownTimer = setInterval(updateCountdown, 1000);
-        }
-      } else {
-        updateCountdown();
+      if(!countdownTimer){
+        countdownTimer = setInterval(updateCountdown,1000);
       }
-    } else if (!terminal) {
+    }else if(!terminal){
       $("countdown").textContent = "--:--";
     }
 
-    if (!terminal && !pollTimer) {
-      pollTimer = setInterval(loadOrder, 10000);
+    if(!terminal && !pollTimer){
+      pollTimer = setInterval(loadOrder,10000);
     }
 
-  } catch (error) {
-    if (!$("invoice").classList.contains("hidden")) {
+  }catch(error){
+    if(!$("invoice").classList.contains("hidden")){
       $("errorText").textContent =
         error.message || "Gagal memperbarui status pesanan.";
-
       $("errorBox").classList.remove("hidden");
-    } else {
+    }else{
       showError(error.message || "Gagal memuat invoice.");
     }
-  } finally {
+  }finally{
     loading = false;
     $("refreshButton").disabled = false;
+    $("retryButton").disabled = false;
   }
 }
 
-$("retryButton").addEventListener("click", loadOrder);
-$("refreshButton").addEventListener("click", loadOrder);
+$("retryButton").addEventListener("click",loadOrder);
+$("refreshButton").addEventListener("click",loadOrder);
 
-if (!orderId) {
+if(!orderId){
   showError("Nomor pesanan tidak ditemukan pada alamat halaman.");
   $("retryButton").classList.add("hidden");
-} else if (!accessToken) {
-  showError("Token keamanan invoice tidak ditemukan. Gunakan tautan invoice dari halaman pembayaran.");
+}else if(!accessToken){
+  showError("Token akses invoice tidak ditemukan. Silakan buka invoice melalui tautan pembayaran.");
   $("retryButton").classList.add("hidden");
-} else {
+}else{
   loadOrder();
 }
 </script>
