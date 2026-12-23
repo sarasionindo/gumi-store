@@ -1,10 +1,262 @@
-<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin · GUMI STORE</title><style>body{font:15px system-ui;background:#fff7fa;color:#563747;padding:18px;max-width:850px;margin:auto}h1{color:#b84e78}input,textarea,select{display:block;width:100%;padding:10px;margin:5px 0 12px;border:1px solid #e8cbd6;border-radius:9px;box-sizing:border-box}button{background:#b84e78;color:white;border:0;border-radius:9px;padding:10px 14px;margin:4px}article{background:white;border:1px solid #f0d8e1;padding:12px;border-radius:12px;margin:9px 0}</style><h1>GUMI STORE · Admin</h1><label>Admin key</label><input id="key" type="password" placeholder="Masukkan ADMIN_KEY"><button onclick="load()">Masuk / muat data</button><p id="msg"></p><h2>Tambah produk</h2><input id="name" placeholder="Nama produk"><textarea id="desc" placeholder="Deskripsi"></textarea><input id="price" type="number" placeholder="Harga (angka)"><input id="image" placeholder="URL foto HTTPS"><select id="category"></select><button onclick="addProduct()">Simpan produk</button><h2>Kategori</h2><input id="newcat" placeholder="Nama kategori baru"><button onclick="addCategory()">Tambah kategori</button><div id="cats"></div><h2>Produk</h2><div id="products"></div><script>
-const headers=()=>({"Content-Type":"application/json","x-admin-key":document.querySelector("#key").value});async function api(url,opts={}){let r=await fetch(url,{...opts,headers:{...headers(),...(opts.headers||{})}});let d=await r.json();if(!r.ok)throw Error(d.error||"Gagal");return d}
-async function load(){try{let d=await api("/api/admin/data");document.querySelector("#msg").textContent="Berhasil masuk.";document.querySelector("#category").innerHTML=d.categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join("");document.querySelector("#cats").innerHTML=d.categories.map(c=>`<article>${c.name} <button onclick="renameCat(${c.id},'${String(c.name).replace(/'/g,"\\'")}')">Ubah nama</button><button onclick="deleteCat(${c.id})">Hapus</button></article>`).join("");document.querySelector("#products").innerHTML=d.products.map(p=>`<article><b>${p.name}</b> · Rp${p.price} · ${p.status}<br><button onclick="editProduct(${p.id})">Edit</button><button onclick="deleteProduct(${p.id})">Hapus</button></article>`).join("");window.adminProducts=d.products;window.adminCats=d.categories}catch(e){document.querySelector("#msg").textContent=e.message}}
-async function addProduct(){try{await api("/api/admin/products",{method:"POST",body:JSON.stringify({name:name.value,description:desc.value,price:Number(price.value),image:image.value,category_id:Number(category.value)})});await load()}catch(e){msg.textContent=e.message}}
-async function addCategory(){try{await api("/api/admin/categories",{method:"POST",body:JSON.stringify({name:newcat.value})});newcat.value="";await load()}catch(e){msg.textContent=e.message}}
-async function renameCat(id,old){let n=prompt("Nama kategori baru:",old);if(n)try{await api("/api/admin/categories/"+id,{method:"PUT",body:JSON.stringify({name:n})});await load()}catch(e){msg.textContent=e.message}}
-async function deleteCat(id){if(confirm("Hapus kategori?")){await api("/api/admin/categories/"+id,{method:"DELETE"});await load()}}
-async function editProduct(id){let p=adminProducts.find(x=>x.id===id);let n=prompt("Nama produk:",p.name);if(n===null)return;let h=prompt("Harga:",p.price);let s=prompt("Status: available / sold",p.status==="sold"?"sold":"available");await api("/api/admin/products/"+id,{method:"PUT",body:JSON.stringify({...p,name:n,price:Number(h),status:s})});await load()}
-async function deleteProduct(id){if(confirm("Hapus produk?")){await api("/api/admin/products/"+id,{method:"DELETE"});await load()}}
-</script></html>
+
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin · GUMI STORE</title>
+<style>
+body{font:15px system-ui;background:#fff7fa;color:#563747;padding:18px;max-width:850px;margin:auto}
+h1{color:#b84e78}
+input,textarea,select{display:block;width:100%;padding:10px;margin:5px 0 12px;border:1px solid #e8cbd6;border-radius:9px;box-sizing:border-box}
+button{background:#b84e78;color:white;border:0;border-radius:9px;padding:10px 14px;margin:4px}
+article{background:white;border:1px solid #f0d8e1;padding:12px;border-radius:12px;margin:9px 0}
+small{color:#987f89}
+</style>
+</head>
+<body>
+
+<h1>GUMI STORE · Admin</h1>
+
+<label>Admin key</label>
+<input id="key" type="password" placeholder="Masukkan ADMIN_KEY">
+<button id="login">Masuk / muat data</button>
+<p id="msg"></p>
+
+<h2>Tambah produk</h2>
+<input id="name" placeholder="Nama produk">
+<textarea id="desc" placeholder="Deskripsi"></textarea>
+<input id="price" type="number" placeholder="Harga (angka)">
+<input id="image" placeholder="URL foto HTTPS">
+<select id="category"></select>
+<button id="saveProduct">Simpan produk</button>
+
+<h2>Kategori</h2>
+<input id="newcat" placeholder="Nama kategori baru">
+<button id="addCategory">Tambah kategori</button>
+<div id="cats"></div>
+
+<h2>Produk</h2>
+<div id="products"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let adminProducts = [];
+let adminCats = [];
+
+const headers = () => ({
+  "Content-Type":"application/json",
+  "x-admin-key":$("key").value
+});
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  }[c]));
+}
+
+async function api(url, options={}) {
+  const response = await fetch(url, {
+    ...options,
+    headers:{...headers(), ...(options.headers || {})}
+  });
+
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "Gagal memproses permintaan.");
+  return data;
+}
+
+async function load() {
+  try {
+    const data = await api("/api/admin/data");
+    adminProducts = data.products || [];
+    adminCats = data.categories || [];
+
+    $("msg").textContent = "Berhasil masuk.";
+
+    $("category").innerHTML = adminCats.map(c =>
+      `<option value="${esc(c.id)}">${esc(c.name)}</option>`
+    ).join("");
+
+    $("cats").innerHTML = adminCats.map(c =>
+      `<article>
+        <b>${esc(c.name)}</b>
+        <button data-rename-cat="${esc(c.id)}">Ubah nama</button>
+        <button data-delete-cat="${esc(c.id)}">Hapus</button>
+      </article>`
+    ).join("");
+
+    $("products").innerHTML = adminProducts.map(p =>
+      `<article>
+        <b>${esc(p.name)}</b><br>
+        Rp${Number(p.price).toLocaleString("id-ID")}
+        · ${esc(p.status)}
+        <br>
+        <small>ID: ${esc(p.id)}</small><br>
+        <button data-edit-product="${esc(p.id)}">Edit</button>
+        <button data-delete-product="${esc(p.id)}">Hapus</button>
+      </article>`
+    ).join("");
+
+  } catch(e) {
+    $("msg").textContent = e.message;
+  }
+}
+
+async function addProduct() {
+  try {
+    if (!$("name").value.trim() || !$("price").value) {
+      throw Error("Nama dan harga produk wajib diisi.");
+    }
+
+    await api("/api/admin/products", {
+      method:"POST",
+      body:JSON.stringify({
+        name:$("name").value.trim(),
+        description:$("desc").value,
+        price:Number($("price").value),
+        image:$("image").value,
+        category_id:$("category").value || null
+      })
+    });
+
+    $("name").value = "";
+    $("desc").value = "";
+    $("price").value = "";
+    $("image").value = "";
+    await load();
+  } catch(e) {
+    $("msg").textContent = e.message;
+  }
+}
+
+async function addCategory() {
+  try {
+    const name = $("newcat").value.trim();
+    if (!name) throw Error("Nama kategori wajib diisi.");
+
+    await api("/api/admin/categories", {
+      method:"POST",
+      body:JSON.stringify({name})
+    });
+
+    $("newcat").value = "";
+    await load();
+  } catch(e) {
+    $("msg").textContent = e.message;
+  }
+}
+
+async function renameCat(id) {
+  const category = adminCats.find(c => c.id === id);
+  if (!category) return;
+
+  const name = prompt("Nama kategori baru:", category.name);
+  if (!name || !name.trim()) return;
+
+  try {
+    await api("/api/admin/categories/" + encodeURIComponent(id), {
+      method:"PUT",
+      body:JSON.stringify({name:name.trim()})
+    });
+    await load();
+  } catch(e) {
+    $("msg").textContent = e.message;
+  }
+}
+
+async function deleteCat(id) {
+  if (!confirm("Hapus kategori ini?")) return;
+
+  try {
+    await api("/api/admin/categories/" + encodeURIComponent(id), {
+      method:"DELETE"
+    });
+    await load();
+  } catch(e) {
+    $("msg").textContent = e.message;
+  }
+}
+
+async function editProduct(id) {
+  const product = adminProducts.find(p => p.id === id);
+  if (!product) return;
+
+  const name = prompt("Nama produk:", product.name);
+  if (name === null) return;
+
+  const price = prompt("Harga:", product.price);
+  if (price === null) return;
+
+  const statuses = ["available","sold","sold_out","hidden"];
+  const current = statuses.includes(product.status) ? product.status : "available";
+  const status = prompt(
+    "Status: available / sold / sold_out / hidden",
+    current
+  );
+
+  if (status === null) return;
+  if (!statuses.includes(status)) {
+    alert("Status tidak valid.");
+    return;
+  }
+
+  if (!name.trim() || !Number.isFinite(Number(price)) || Number(price) <= 0) {
+    alert("Nama atau harga tidak valid.");
+    return;
+  }
+
+  try {
+    await api("/api/admin/products/" + encodeURIComponent(id), {
+      method:"PUT",
+      body:JSON.stringify({
+        name:name.trim(),
+        price:Number(price),
+        status
+      })
+    });
+    await load();
+  } catch(e) {
+    $("msg").textContent = e.message;
+  }
+}
+
+async function deleteProduct(id) {
+  if (!confirm("Hapus produk ini?")) return;
+
+  try {
+    await api("/api/admin/products/" + encodeURIComponent(id), {
+      method:"DELETE"
+    });
+    await load();
+  } catch(e) {
+    $("msg").textContent = e.message;
+  }
+}
+
+$("login").onclick = load;
+$("saveProduct").onclick = addProduct;
+$("addCategory").onclick = addCategory;
+
+$("cats").addEventListener("click", e => {
+  const rename = e.target.dataset.renameCat;
+  const remove = e.target.dataset.deleteCat;
+
+  if (rename) renameCat(rename);
+  if (remove) deleteCat(remove);
+});
+
+$("products").addEventListener("click", e => {
+  const edit = e.target.dataset.editProduct;
+  const remove = e.target.dataset.deleteProduct;
+
+  if (edit) editProduct(edit);
+  if (remove) deleteProduct(remove);
+});
+</script>
+</body>
+</html>
