@@ -5,6 +5,7 @@ const express = require("express");
 const path = require("path");
 const crypto = require("crypto");
 const multer = require("multer");
+const { rateLimit } = require("express-rate-limit");
 const { createClient } = require("@supabase/supabase-js");
 
 const app = express();
@@ -37,8 +38,32 @@ const ALLOWED_IMAGE_TYPES = [
   "image/webp"
 ];
 
+const ALLOWED_PRODUCT_SIZES = [
+  "Newborn",
+  "0–3 bulan",
+  "3–6 bulan",
+  "6–12 bulan",
+  "1 tahun",
+  "2 tahun",
+  "3 tahun",
+  "XS",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL",
+  "XXXL",
+  "All Size"
+];
+
+// ==============================
+// VALIDASI KONFIGURASI
+// ==============================
+
 if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !ADMIN_KEY) {
-  console.error("SUPABASE_URL, SUPABASE_SECRET_KEY, dan ADMIN_KEY wajib diisi.");
+  console.error(
+    "SUPABASE_URL, SUPABASE_SECRET_KEY, dan ADMIN_KEY wajib diisi."
+  );
   process.exit(1);
 }
 
@@ -154,21 +179,75 @@ function detectImageType(buffer) {
 
   return null;
 }
+// ==============================
+// RATE LIMITER
+// ==============================
 
+const checkoutLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: "Terlalu banyak percobaan checkout. Coba lagi 15 menit."
+  }
+});
+
+const adminLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: "Terlalu banyak permintaan admin. Coba lagi nanti."
+  }
+});
+
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: "Terlalu banyak upload. Coba lagi nanti."
+  }
+});
 // ==============================
 // MIDDLEWARE
 // ==============================
 
 app.disable("x-powered-by");
+const TRUST_PROXY_HOPS = Number(
+  process.env.TRUST_PROXY_HOPS || 0
+);
+
+if (
+  !Number.isInteger(TRUST_PROXY_HOPS) ||
+  TRUST_PROXY_HOPS < 0 ||
+  TRUST_PROXY_HOPS > 5
+) {
+  throw new Error("TRUST_PROXY_HOPS tidak valid.");
+}
+
+app.set("trust proxy", TRUST_PROXY_HOPS);
+
+app.use("/api/admin", adminLimiter);
 
 app.use(express.json({ limit: "1mb" }));
 
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader(
+    "Referrer-Policy",
+    "strict-origin-when-cross-origin"
+  );
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()"
+  );
   res.setHeader("X-DNS-Prefetch-Control", "off");
+
   next();
 });
 
@@ -196,7 +275,8 @@ function safeEqual(a, b) {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
 
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
+  return x.length === y.length &&
+    crypto.timingSafeEqual(x, y);
 }
 
 function adminOnly(req, res, next) {
@@ -225,11 +305,25 @@ function validPhone(value) {
 }
 
 function validPrice(value) {
-  return Number.isSafeInteger(Number(value)) && Number(value) > 0;
+  return Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0;
 }
 
 function validStock(value) {
-  return Number.isSafeInteger(Number(value)) && Number(value) >= 0;
+  return Number.isSafeInteger(Number(value)) &&
+    Number(value) >= 0;
+}
+
+function validProductSize(value) {
+  return (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    (
+      typeof value === "string" &&
+      ALLOWED_PRODUCT_SIZES.includes(value)
+    )
+  );
 }
 
 function validImageUrl(value) {
@@ -255,7 +349,9 @@ function createInvoiceToken() {
 }
 
 function hashInvoiceToken(token) {
-  return crypto.createHash("sha256").update(token).digest("hex");
+  return crypto.createHash("sha256")
+    .update(token)
+    .digest("hex");
 }
 
 function verifyInvoiceToken(token, storedHash) {
@@ -338,7 +434,7 @@ app.get("/api/store", async (req, res) => {
 // CHECKOUT QRIS MANUAL
 // ==============================
 
-app.post("/api/orders", async (req, res) => {
+app.post("/api/orders", checkoutLimiter, async (req, res) => {
   let reservedOrder = null;
 
   try {
@@ -502,7 +598,9 @@ app.get("/api/orders/:id", async (req, res) => {
 
     const { data: items, error: itemsError } = await supabase
       .from("order_items")
-      .select("id,product_id,product_name,price,quantity,subtotal")
+      .select(
+        "id,product_id,product_name,product_size,price,quantity,subtotal"
+      )
       .eq("order_id", order.id);
 
     if (itemsError) throw itemsError;
@@ -611,6 +709,7 @@ app.get("/api/admin/data", adminOnly, async (req, res) => {
 
 app.post(
   "/api/admin/upload",
+  uploadLimiter,
   adminOnly,
   (req, res, next) => {
     uploadImage.single("image")(req, res, error => {
@@ -871,6 +970,10 @@ app.post("/api/admin/products", adminOnly, async (req, res) => {
       ? 1
       : Number(product.stock);
 
+    const size = product.size === undefined
+      ? null
+      : product.size;
+
     if (!name || !validPrice(product.price)) {
       return res.status(400).json({
         error: "Nama dan harga produk wajib diisi dengan benar."
@@ -898,6 +1001,12 @@ app.post("/api/admin/products", adminOnly, async (req, res) => {
       });
     }
 
+    if (!validProductSize(size)) {
+      return res.status(400).json({
+        error: "Ukuran produk tidak valid."
+      });
+    }
+
     const categoryId = product.category_id || null;
 
     if (!(await categoryExists(categoryId))) {
@@ -915,7 +1024,8 @@ app.post("/api/admin/products", adminOnly, async (req, res) => {
         image_url: cleanText(product.image_url, 2000),
         stock: status === "sold_out" ? 0 : stock,
         category_id: categoryId,
-        status
+        status,
+        size
       })
       .select()
       .single();
@@ -986,6 +1096,16 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
 
     if (product.description !== undefined) {
       update.description = cleanText(product.description, 2000);
+    }
+
+    if (product.size !== undefined) {
+      if (!validProductSize(product.size)) {
+        return res.status(400).json({
+          error: "Ukuran produk tidak valid."
+        });
+      }
+
+      update.size = product.size || null;
     }
 
     if (product.price !== undefined) {
@@ -1115,6 +1235,46 @@ app.use((error, req, res, next) => {
 // JALANKAN SERVER
 // ==============================
 
-app.listen(PORT, () => {
+// ==============================
+// JALANKAN SERVER
+// ==============================
+
+const server = app.listen(PORT, () => {
   console.log(`GUMI STORE berjalan di port ${PORT}`);
 });
+
+// ==============================
+// GRACEFUL SHUTDOWN
+// ==============================
+
+let isShuttingDown = false;
+
+function shutdown(signal) {
+  if (isShuttingDown) return;
+
+  isShuttingDown = true;
+
+  console.log(`${signal} diterima. Server sedang dihentikan...`);
+
+  const forceExit = setTimeout(() => {
+    console.error("Shutdown timeout. Server dihentikan paksa.");
+    process.exit(1);
+  }, 10000);
+
+  forceExit.unref();
+
+  server.close(error => {
+    clearTimeout(forceExit);
+
+    if (error) {
+      console.error("Gagal menghentikan server:", error);
+      process.exit(1);
+    }
+
+    console.log("Semua koneksi selesai. Server berhenti dengan aman.");
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
