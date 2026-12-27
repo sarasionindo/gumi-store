@@ -1,5 +1,7 @@
 
-require("dotenv").config();
+if (process.env.CLOUDFLARE_WORKERS !== "true") {
+  require("dotenv").config();
+}
 
 const express = require("express");
 const path = require("path");
@@ -60,16 +62,24 @@ const ALLOWED_PRODUCT_SIZES = [
 // VALIDASI KONFIGURASI
 // ==============================
 
-if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !ADMIN_KEY) {
-  console.error(
-    "SUPABASE_URL, SUPABASE_SECRET_KEY, dan ADMIN_KEY wajib diisi."
-  );
+
+function stopForInvalidConfig(message) {
+  if (process.env.CLOUDFLARE_WORKERS === "true") {
+    throw new Error(message);
+  }
+
+  console.error(message);
   process.exit(1);
 }
 
+if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !ADMIN_KEY) {
+  stopForInvalidConfig(
+    "SUPABASE_URL, SUPABASE_SECRET_KEY, dan ADMIN_KEY wajib diisi."
+  );
+}
+
 if (ADMIN_KEY.length < 24) {
-  console.error("ADMIN_KEY minimal 24 karakter.");
-  process.exit(1);
+  stopForInvalidConfig("ADMIN_KEY minimal 24 karakter.");
 }
 
 try {
@@ -99,9 +109,9 @@ try {
     }
   }
 } catch (error) {
-  console.error("Konfigurasi URL:", error.message);
-  process.exit(1);
+  stopForInvalidConfig("Konfigurasi URL: " + error.message);
 }
+
 
 // ==============================
 // KONEKSI SUPABASE
@@ -180,10 +190,28 @@ function detectImageType(buffer) {
   return null;
 }
 // ==============================
+
+// ==============================
 // RATE LIMITER
 // ==============================
 
-const checkoutLimiter = rateLimit({
+// Sementara dilewati saat pengujian Cloudflare.
+// Rate limit produksi akan dipasang melalui Cloudflare API.
+
+const isCloudflareWorkers =
+  process.env.CLOUDFLARE_WORKERS === "true";
+
+const passThroughLimiter = (req, res, next) => next();
+
+const createLimiter = options => {
+  if (isCloudflareWorkers) {
+    return passThroughLimiter;
+  }
+
+  return rateLimit(options);
+};
+
+const checkoutLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 5,
   standardHeaders: "draft-8",
@@ -193,7 +221,7 @@ const checkoutLimiter = rateLimit({
   }
 });
 
-const adminLimiter = rateLimit({
+const adminLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 100,
   standardHeaders: "draft-8",
@@ -203,7 +231,7 @@ const adminLimiter = rateLimit({
   }
 });
 
-const uploadLimiter = rateLimit({
+const uploadLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: "draft-8",
@@ -212,9 +240,7 @@ const uploadLimiter = rateLimit({
     error: "Terlalu banyak upload. Coba lagi nanti."
   }
 });
-// ==============================
-// MIDDLEWARE
-// ==============================
+
 
 app.disable("x-powered-by");
 const TRUST_PROXY_HOPS = Number(
@@ -251,7 +277,9 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static(path.join(__dirname, "public")));
+if (process.env.CLOUDFLARE_WORKERS !== "true") {
+  app.use(express.static(path.join(__dirname, "public")));
+}
 
 // ==============================
 // UTILITAS
@@ -1204,7 +1232,62 @@ app.patch("/api/admin/products/:id", adminOnly, async (req, res) => {
     fail(res, error);
   }
 });
+// ==============================
+// ADMIN: HAPUS PRODUK
+// ==============================
 
+app.delete("/api/admin/products/:id", adminOnly, async (req, res) => {
+  try {
+    if (!validId(req.params.id)) {
+      return res.status(400).json({
+        error: "ID produk tidak valid."
+      });
+    }
+
+    const { data: current, error: currentError } = await supabase
+      .from("products")
+      .select("id,status")
+      .eq("id", req.params.id)
+      .maybeSingle();
+
+    if (currentError) throw currentError;
+
+    if (!current) {
+      return res.status(404).json({
+        error: "Produk tidak ditemukan."
+      });
+    }
+
+    if (current.status === "reserved") {
+      return res.status(409).json({
+        error: "Produk sedang dipesan dan tidak bisa dihapus."
+      });
+    }
+
+    const { data, error } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", req.params.id)
+      .neq("status", "reserved")
+      .select("id")
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      return res.status(409).json({
+        error: "Produk sedang dipesan dan tidak bisa dihapus."
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Produk berhasil dihapus."
+    });
+  } catch (error) {
+    fail(res, error);
+  }
+});
 // ==============================
 // 404 API
 // ==============================
@@ -1231,50 +1314,55 @@ app.use((error, req, res, next) => {
   });
 });
 
-// ==============================
-// JALANKAN SERVER
-// ==============================
 
 // ==============================
-// JALANKAN SERVER
+// EXPORT EXPRESS APP
 // ==============================
 
-const server = app.listen(PORT, () => {
-  console.log(`GUMI STORE berjalan di port ${PORT}`);
-});
+module.exports = app;
 
 // ==============================
-// GRACEFUL SHUTDOWN
+// JALANKAN SERVER LOKAL
 // ==============================
 
-let isShuttingDown = false;
-
-function shutdown(signal) {
-  if (isShuttingDown) return;
-
-  isShuttingDown = true;
-
-  console.log(`${signal} diterima. Server sedang dihentikan...`);
-
-  const forceExit = setTimeout(() => {
-    console.error("Shutdown timeout. Server dihentikan paksa.");
-    process.exit(1);
-  }, 10000);
-
-  forceExit.unref();
-
-  server.close(error => {
-    clearTimeout(forceExit);
-
-    if (error) {
-      console.error("Gagal menghentikan server:", error);
-      process.exit(1);
-    }
-
-    console.log("Semua koneksi selesai. Server berhenti dengan aman.");
-    process.exit(0);
+if (process.env.CLOUDFLARE_WORKERS !== "true") {
+  const server = app.listen(PORT, () => {
+    console.log(`GUMI STORE berjalan di port ${PORT}`);
   });
-}
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+  // ==============================
+  // GRACEFUL SHUTDOWN
+  // ==============================
+
+  let isShuttingDown = false;
+
+  function shutdown(signal) {
+    if (isShuttingDown) return;
+
+    isShuttingDown = true;
+
+    console.log(`${signal} diterima. Server sedang dihentikan...`);
+
+    const forceExit = setTimeout(() => {
+      console.error("Shutdown timeout. Server dihentikan paksa.");
+      process.exit(1);
+    }, 10000);
+
+    forceExit.unref();
+
+    server.close(error => {
+      clearTimeout(forceExit);
+
+      if (error) {
+        console.error("Gagal menghentikan server:", error);
+        process.exit(1);
+      }
+
+      console.log("Semua koneksi selesai. Server berhenti dengan aman.");
+      process.exit(0);
+    });
+  }
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+}
