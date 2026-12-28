@@ -25,3 +25,30 @@
     "workerd@1.20261217.1": true
   }
 }
+
+{
+  "name": "gumi-store",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GUMI STORE preloved shop",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "postinstall": "node scripts/fix-iconv-lite.js && patch-package"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
+    "multer": "^2.5.0",
+    "patch-package": "^8.0.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261217.1": true
+  }
+}
